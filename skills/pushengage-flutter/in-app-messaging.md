@@ -7,11 +7,12 @@ Available from `pushengage_flutter_sdk` **`1.1.0`** (the pinned baseline in `ver
 | Item | Required? | Notes |
 |---|---|---|
 | `pushengage_flutter_sdk: ^1.1.0` + `flutter pub get` + `cd ios && pod install` | Yes | `1.0.0` has no IAM API (`triggerIAMEvent` → "no such method"). |
-| `platform :ios, '15.0'` in `ios/Podfile` (and the `Runner` deployment target) | Yes (iOS) | The plugin and the transitive `PushEngage 1.1.0` pod require iOS 15.0; anything lower fails at `pod install` (KI-F013 / FLUTTER-AUDIT-15 / FLUTTER-BP-12). Apps that must keep iOS 12–14 stay on plugin `1.0.0` (no IAM). |
+| Flutter SDK `>=3.22.2` | Yes | Plugin `1.1.0` raised the minimum from `3.3.0`; on an older Flutter `flutter pub get` fails version solving (KI-F015 / FLUTTER-AUDIT-16 / FLUTTER-BP-13). Upgrading Flutter is the customer's decision. |
+| `platform :ios, '15.0'` in `ios/Podfile` (and the `Runner` deployment target) | Yes (iOS) | The plugin and the transitive `PushEngage 1.1.0` pod require iOS 15.0; anything lower fails at `pod install` (KI-F013 / FLUTTER-AUDIT-15 / FLUTTER-BP-12). Apps that must keep iOS 12–14 pin the plugin to exactly `1.0.0` (not `^1.0.0`) and go without IAM. |
 | `PushEngage.setAppId(...)` in `main()` | Yes (already part of push) | IAM syncs as soon as the App ID is set. No push subscription, no permission. |
 | Android: manifest / `MainActivity` / `Application` changes | No | None. The plugin hands the already-resumed activity to the SDK itself. Do NOT forward `onRequestPermissionsResult`. |
 | iOS: `AppDelegate.swift` changes | No | The plugin registers the native custom-action handler itself. Don't call `setIAMCustomActionHandler` from Swift — it would overwrite the plugin's handler and the Dart stream would go silent. |
-| iOS optional: `BGTaskSchedulerPermittedIdentifiers` = `com.pushengage.iam.refresh` in `ios/Runner/Info.plist` + Background Modes → Background fetch on `Runner` | Optional | Background campaign refresh. Both or neither; without them campaigns refresh on app open. Android needs nothing. |
+| iOS optional: `BGTaskSchedulerPermittedIdentifiers` = `com.pushengage.iam.refresh` in `ios/Runner/Info.plist` + Background Modes → Background fetch on `Runner` | Optional | Background campaign refresh. Both or neither; without them campaigns refresh on app open. Android needs nothing. **Timing caveat:** the plugin calls the native `setInitialInfo` when it registers. On apps using the UIScene life cycle (Flutter 3.35+ / iOS 27 SDK) plugins register after app launch has finished, which is outside the window Apple documents for registering background-task handlers. Don't recommend this opt-in for a UIScene Flutter app unless the customer has tested it on their minimum supported iOS version; refresh-on-open needs no setup. |
 
 ## API
 
@@ -76,7 +77,7 @@ class _MyAppState extends State<MyApp> {
 - `static Stream<IAMCustomAction> get onIAMCustomAction` — broadcast stream; the first access lazily wires the method-channel handler. No enable/disable call.
 - `IAMCustomAction({required String actionId, required Map<String, String> parameters})` — `parameters` values are always `String`. **Route on `action.parameters['action']`** (the dashboard Action name); `actionId` is a dashboard-generated internal key — never switch on it.
 - Subscribe in a long-lived widget (the root is simplest, next to the `deepLinkStream` listener) and cancel in `dispose()` (FLUTTER-BP-11). Unlike push taps, there is **no cold-boot buffering** — by design, a button tap can't happen before Dart is up — so timing is not a correctness issue here, only lifecycle hygiene.
-- Only `custom` buttons arrive here. `open_url` (http/https only, opened externally), `dismiss`, and `request_notification_permission` are handled natively. A `url` parameter on a `custom` action is **not** opened for you — for in-app navigation, put the route in a parameter and navigate here (XP-BP-09). IAM taps never arrive on `deepLinkStream`.
+- Only `custom` buttons arrive here. `open_url` (http/https only, opened externally — KI-X001), `dismiss`, and `request_notification_permission` are handled natively. A `url` parameter on a `custom` action is **not** opened for you — for in-app navigation, put the route in a parameter and navigate here (XP-BP-09). IAM taps never arrive on `deepLinkStream`.
 - Nothing listening → the tap still counts as a click and the message still closes.
 
 ## Verification

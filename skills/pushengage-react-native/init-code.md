@@ -52,7 +52,8 @@ export default function App() {
     const subscription: EventSubscription = PushEngage.onValueChanged((data) => {
       const { deepLink, data: payload } = data;
       // Customer-specific deep-link routing.
-      // E.g., navigation.navigate(deepLink), or pattern-match on deepLink.
+      // E.g., navigationRef.navigate(...) via a container ref (the root sits above
+      // the navigator, so no `navigation` object is in scope), or pattern-match on deepLink.
       console.log('Deep link:', deepLink, 'payload:', payload);
     });
 

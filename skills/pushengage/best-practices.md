@@ -52,7 +52,7 @@ Platform-specific rules live in each platform spoke's `best-practices.md` (e.g.,
 
 **Rule:** Native iOS and Android integrations pin to an exact version (`pod 'PushEngage', '1.1.0'`, exact gradle coordinate). Flutter and React Native follow their own spoke rules (FLUTTER-BP-10, RN-BP-10), which allow a caret pin at the plugin layer.
 
-**Why:** The native SDKs are now at iOS 1.1.0 / Android 1.0.0 and the plugins at Flutter 1.1.0 / React Native 1.1.0 (the first versions with In-App Messaging); a non-exact range on a native pod or gradle dep can still quietly upgrade and break a working integration, so pin native deps exactly. The plugin layers (pub/npm) pin their transitive native SDKs exactly, so the caret there doesn't reintroduce drift.
+**Why:** The native SDKs are now at iOS 1.1.0 / Android 1.0.1 and the plugins at Flutter 1.1.0 / React Native 1.1.0 (In-App Messaging arrived in iOS 1.1.0, Android 1.0.0, and both 1.1.0 plugins); a non-exact range on a native pod or gradle dep can still quietly upgrade and break a working integration, so pin native deps exactly. The plugin layers (pub/npm) pin their transitive native SDKs exactly, so the caret there doesn't reintroduce drift.
 
 **How to apply:** Audit check: flag any non-exact version pin in Podfile / Package.swift / build.gradle for the PushEngage SDK. For pubspec.yaml / package.json, defer to FLUTTER-BP-10 / RN-BP-10 — don't flag the caret form those rules prescribe.
 

@@ -124,7 +124,7 @@ The SDK presents the message in its **own `UIWindow`** above the app's windows, 
 2. Build to a device or simulator (IAM does not need APNs, so the simulator is fine), with `enableLogging = true`.
 3. **Force-quit and relaunch** the app (app-open fires once per process — backgrounding is not enough).
 4. The message appears; tapping the Dismiss button closes it.
-5. For a custom-trigger campaign: call `triggerIAMEvent(eventName:)` with the exact dashboard event name from a debug button and confirm the message appears.
+5. For a custom-trigger campaign: call `PushEngage.triggerIAMEvent(eventName: "<exact dashboard event>", completionHandler: nil)` from a debug button and confirm the message appears. (`completionHandler` has no default value — omitting it does not compile.)
 
 If nothing appears → `../pushengage-debug/diagnostic-tree.md` Branch 8, with the per-campaign rejection lines from the console (`../pushengage-debug/log-readers.md` → In-App Messaging).
 
@@ -134,7 +134,8 @@ If nothing appears → `../pushengage-debug/diagnostic-tree.md` Branch 8, with t
 - **App-open fires once per process.** Returning from background does not re-show. Only a fresh launch does.
 - **Errors go to `os_log`, info to stdout.** With `enableLogging` on, per-campaign evaluation lines print to the Xcode console, but sync HTTP failures are error-level `os_log` — capture both (see `log-readers.md`).
 - **Half-configured background refresh** (plist key without Background fetch, or vice versa) just logs one line at launch and falls back to refresh-on-open. Not a crash; not a reason IAM "doesn't work" (KI-010).
-- **`open_url` is http(s) only and external.** Custom schemes are refused. Use a `custom` action for in-app navigation.
+- **Don't combine the background-refresh opt-in with a deferred `setInitialInfo`.** With the identifier declared, the SDK registers its background-task handler inside `setInitialInfo`; Apple requires that to happen before launch finishes. Keep the call synchronous in `didFinishLaunchingWithOptions` (IOS-BP-14 / IOS-AUDIT-16).
+- **`open_url` is http(s) only and external.** Custom schemes are refused. Use a `custom` action for in-app navigation (KI-X001).
 - **Queue cap of 10** eligible messages; lower `priority` number shows first.
 - **Subscriber-data audience rules need a real push subscription** (APNs token), so a simulator or a build without push entitlements will never resolve them — device-data rules still work.
 - No observer for impressions/dismissals; the only host hook is the custom-action handler.

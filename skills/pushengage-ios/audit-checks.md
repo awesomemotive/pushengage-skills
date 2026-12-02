@@ -144,6 +144,7 @@ Don't read further than this. The audit is bounded.
 **Pattern:** `BGTaskSchedulerPermittedIdentifiers` contains `com.pushengage.iam.refresh` but `UIBackgroundModes` lacks `fetch` — OR the customer explicitly wants background campaign refresh and the identifier is missing.
 **Category:** Worth fixing (the SDK logs one line at launch and refreshes on app open only; nothing breaks).
 **Fix:** add the missing half — see `in-app-messaging.md` → "Optional: background campaign refresh". If the customer doesn't want background refresh, remove the identifier instead.
+**Also check when the identifier is declared:** `setInitialInfo` must run synchronously inside `application(_:didFinishLaunchingWithOptions:)` (IOS-BP-14). A deferred call (async dispatch, SceneDelegate, first screen) combined with the opt-in registers the background-task handler after launch, which Apple does not support. Flag it as Worth fixing — Likely cause if the customer reports a launch crash — and fix the call site or remove the identifier.
 
 ## Check IOS-AUDIT-17 — Multiple / misplaced `setIAMCustomActionHandler` registrations (IOS-BP-16)
 

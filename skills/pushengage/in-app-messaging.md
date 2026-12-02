@@ -7,7 +7,7 @@ Read this when a customer asks about in-app messages (banners, modals, full-scre
 - Flutter → `../pushengage-flutter/in-app-messaging.md`
 - React Native → `../pushengage-react-native/in-app-messaging.md`
 
-Customer-facing guide: `https://www.pushengage.com/api/mobile-sdk/in-app-messaging.md` (allowlisted in every spoke's `references.md`) — **not yet published as of 2026-10-05 (404)**. Until it is live, the released SDK READMEs' In-App Messaging sections on GitHub are the public source of truth; this file and the spoke files were validated against the released SDKs (iOS `1.1.0`, Android `1.0.0`, Flutter `1.1.0`, React Native `1.1.0`). Do not invent semantics beyond these.
+Customer-facing guide: `https://www.pushengage.com/api/mobile-sdk/in-app-messaging.md` (allowlisted in every spoke's `references.md`). This file and the spoke files summarize it and were validated against the released SDKs (iOS `1.1.0`, Android `1.0.0` and `1.0.1`, Flutter `1.1.0`, React Native `1.1.0`). Do not invent semantics beyond these.
 
 ## What it is
 
@@ -18,7 +18,7 @@ Dashboard-designed HTML messages that the SDK displays inside the app at a momen
 | SDK | Minimum version | Notes |
 |---|---|---|
 | iOS | `1.1.0` | Min deployment target rises to **iOS 15.0** (from 12.0). |
-| Android | `1.0.0` | No setup change. |
+| Android | `1.0.0` | No setup change. Native apps should pin `1.0.1` (fix release, same API). |
 | Flutter | `1.1.0` | Transitive iOS `1.1.0` / Android `1.0.0`; Podfile needs `platform :ios, '15.0'`. |
 | React Native | `1.1.0` | Transitive iOS `1.1.0` / Android `1.0.0`. |
 
@@ -101,7 +101,7 @@ Four wire types, lowercase, matched exactly:
 
 | Type | Who handles | What happens |
 |---|---|---|
-| `open_url` | SDK | Opens in the **external browser**. Missing scheme → `https` assumed. Anything not `http`/`https` (including custom app schemes like `myapp://`) is **refused**. |
+| `open_url` | SDK | Opens in the **external browser**. Missing scheme → `https` assumed. Anything not `http`/`https` (including custom app schemes like `myapp://`) is **refused** (KI-X001). |
 | `request_notification_permission` | SDK | Shows the system prompt; on grant the SDK registers the device as a push subscriber. No host code (Android: do NOT forward `onRequestPermissionsResult`). |
 | `dismiss` | SDK | Closes the message. |
 | `custom` | **Host app** | Delivers `actionId` + string-valued `parameters` to the app's handler/stream, then closes the message. **Route on `parameters["action"]`** — the button's Action name from the dashboard. `actionId` is a dashboard-generated internal key (e.g. `t04B05`); never route on it. |

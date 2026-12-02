@@ -125,9 +125,9 @@ iOS-specific rules. Cite by rule ID in audit findings and debugging output. Cros
 
 **Rule:** Keep `PushEngage.setInitialInfo(for:with:)` inside `application(_:didFinishLaunchingWithOptions:)` and don't defer it (no `DispatchQueue.async`, no SceneDelegate, no lazy first-screen call). SwiftUI `App`-lifecycle apps need an `@UIApplicationDelegateAdaptor` to have that hook at all — the `init-code.md` templates already do this.
 
-**Why:** From `1.1.0` the in-app-messaging controller is first constructed inside `setInitialInfo`, and it registers the optional `BGTaskScheduler` refresh task at that moment. iOS only accepts launch-handler registration before `didFinishLaunching` returns; anything later means background refresh never registers (and IOS-BP-01's init-order reasoning applies as before).
+**Why:** From `1.1.0`, `setInitialInfo` is where the SDK registers the optional `BGTaskScheduler` refresh handler (it does so only when the app has declared the identifier — IOS-BP-15). Apple requires launch handlers to be registered before the app finishes launching, and the SDK's own source notes that the scheduler can raise when a handler is registered later. A deferred `setInitialInfo` is therefore unsupported timing whenever the opt-in is present: don't assume it is harmless, and don't assume it reliably fails either — behavior is not guaranteed across iOS versions. (IOS-BP-01's init-order reasoning applies as before.)
 
-**How to apply:** Covered by IOS-AUDIT-03 (init order). Additionally flag a `setInitialInfo` call wrapped in an async dispatch, or living outside the AppDelegate, as Worth fixing.
+**How to apply:** Covered by IOS-AUDIT-03 (init order). Additionally flag a `setInitialInfo` call wrapped in an async dispatch, or living outside the AppDelegate, as Worth fixing. Raise it to Likely cause when the app also declares `com.pushengage.iam.refresh` in `BGTaskSchedulerPermittedIdentifiers` and the customer reports a crash at launch (IOS-AUDIT-16).
 
 ## IOS-BP-15 — IAM background refresh is opt-in and needs both halves
 

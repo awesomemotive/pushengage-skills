@@ -27,7 +27,7 @@ If audit returns findings categorized as **Likely cause**, propose fixes and sto
 
 ## Phase 2 — Known-issues match
 
-Read `known-issues.md`. Detect the customer's SDK version from their Podfile / Package.resolved / package.json / pubspec.lock. Match the version against the affected-range column. For any hit, present:
+Read `known-issues.md`. Detect the customer's SDK version from their Podfile / Package.resolved / package.json / pubspec.lock. Match the version against the affected-range column — the platform's own rows plus the cross-platform rows (`KI-X…`), whose version column lists a bound per SDK. For any hit, present:
 
 - Symptom description.
 - Versions affected.

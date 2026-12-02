@@ -1,6 +1,6 @@
 # Android — In-App Messaging (IAM)
 
-Available from Android SDK **`1.0.0`** (the pinned baseline in `version-matrix.md`; `0.1.0` and earlier have no IAM API). Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than Android code.
+Available from Android SDK **`1.0.0`**; the pinned baseline in `version-matrix.md` is **`1.0.1`**, which fixes a crash when an in-app message is shown on a device without a working WebView (KI-A010). `0.1.0` and earlier have no IAM API. Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than Android code.
 
 ## What IAM needs on Android
 
@@ -8,10 +8,10 @@ Available from Android SDK **`1.0.0`** (the pinned baseline in `version-matrix.m
 
 | Item | Required? | Notes |
 |---|---|---|
-| `com.github.awesomemotive:pushengage-android-sdk:1.0.0` | Yes | Same coordinate as push (`install.md`). No new dependency — IAM reuses the SDK's bundled Room / WorkManager / OkHttp. |
+| `com.github.awesomemotive:pushengage-android-sdk:1.0.1` | Yes | Same coordinate as push (`install.md`). No new dependency — IAM reuses the SDK's bundled Room / WorkManager / OkHttp. |
 | `Builder().addContext(...).setAppId(...).build()` in `Application.onCreate()` | Yes (already part of push) | Must be the `Application` class, not an Activity, so the SDK's activity-lifecycle callbacks see the first `onResume`. |
 | Manifest entries / permissions / `<queries>` | No | The SDK's own library manifest adds an internal `<provider>` (activity tracker) that manifest merger brings in automatically; the host adds nothing. |
-| ProGuard / R8 rules | No | `1.0.0` ships consumer rules inside the AAR (Gson models, Retrofit interfaces, the WebView `@JavascriptInterface`), so minified release builds work with no host configuration. |
+| ProGuard / R8 rules | No | From `1.0.0` the AAR ships consumer rules (Gson models, Retrofit interfaces, the WebView `@JavascriptInterface`), so minified release builds work with no host configuration. |
 | Activity lifecycle forwarding, `onRequestPermissionsResult` forwarding, `android:configChanges` | No | The SDK registers `ActivityLifecycleCallbacks` itself, handles rotation without re-counting the impression, and receives the permission result from its own fragment / helper activity (ANDROID-BP-17). |
 | Push subscription / notification permission | No | IAM syncs and displays without either. |
 
@@ -152,8 +152,9 @@ If nothing appears → `../pushengage-debug/diagnostic-tree.md` Branch 8, with t
 - **Backgrounding dismisses a displayed message** and it still counts against the frequency cap. Rotation does not (the SDK re-attaches without re-counting).
 - **Periodic sync uses WorkManager** (~6 h, network-constrained). If the host app disabled WorkManager's default initializer without providing its own, the SDK logs a scheduling failure and only syncs on app open — IAM still works, just refreshes less often.
 - **`enableLogging(true)` before `build()`** to see IAM init logs, including the `IAM Database Summary` dump of synced campaigns.
+- **Devices without a working WebView** (provider missing, disabled, or mid-update): on `1.0.0` creating the message view crashed the app; from `1.0.1` the message is skipped and the queue moves on (KI-A010).
 - **Swipe-to-dismiss** applies to `center` modals only (not banners), and only when the campaign enables tap-to-dismiss.
-- **`open_url` refuses non-http(s) schemes** (`myapp://…` does nothing except log and dismiss) — KI-A009.
+- **`open_url` refuses non-http(s) schemes** (`myapp://…` does nothing except log and dismiss) — KI-X001.
 - **Subscriber-data audience rules** (segments, `attr.*`, geo) stay deferred until the device is a push subscriber; device-data rules work everywhere.
 - Room schema migrates 1→2 automatically on upgrade from a pre-IAM SDK; no host action.
 

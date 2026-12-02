@@ -13,7 +13,7 @@ Single source of truth for RN-SDK-version-pinned data. Other files in this spoke
 | Layer | Coordinate | Version |
 |---|---|---|
 | iOS pod (transitive via the plugin) | `PushEngage` | `1.1.0` (pinned exactly) |
-| Android library (transitive via the plugin) | `com.github.awesomemotive:pushengage-android-sdk` | `1.0.0` |
+| Android library (transitive via the plugin) | `com.github.awesomemotive:pushengage-android-sdk` | `1.0.0` — the plugin's own pin. Native Android `1.0.1` (fix release) exists, but plugin `1.1.0` still resolves `1.0.0`; don't override it in the app's Gradle files. See KI-A010..KI-A012. |
 
 > NOTE: on iOS the plugin's transitive `PushEngage 1.1.0` is the app-side pod; extension targets (NSE/NCE) link the separate extension-safe `PushEngageExtension 1.1.0` pod (see `install.md` / `nse-setup.md`). The transitive pin is build-authoritative — it's what `pod install` resolves.
 
@@ -204,7 +204,7 @@ The SDK's own example app at `https://github.com/awesomemotive/pushengage-react-
 
 - **npm:** `https://www.npmjs.com/package/@pushengage/pushengage-react-native`. Source of truth for published version.
 - **Source code:** `https://github.com/awesomemotive/pushengage-react-native`. The repo's published TypeScript source is the canonical API reference.
-- **iOS pod:** transitively via the plugin (`s.dependency 'PushEngage', '1.0.0'`). NSE/NCE targets additionally link the extension-safe `PushEngageExtension` pod at the same version.
+- **iOS pod:** transitively via the plugin (`s.dependency 'PushEngage', '1.1.0'`). NSE/NCE targets additionally link the extension-safe `PushEngageExtension` pod at the same version.
 - **Android library:** transitively via the plugin (`pushengage-android-sdk:1.0.0`). JitPack-hosted.
 
 ## Known-issue version bounds

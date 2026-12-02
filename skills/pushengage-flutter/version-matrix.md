@@ -14,7 +14,7 @@ Single source of truth for Flutter-SDK-version-pinned data. Other files in this 
 |---|---|---|
 | iOS pod (app target, transitive via plugin's podspec) | `PushEngage` | `1.1.0` (pinned exactly, no `~>`) |
 | iOS pod (extension targets, transitive via `PushEngage` → `PushEngageExtension`) | `PushEngageExtension` | `1.1.0` |
-| Android library (transitive via the plugin) | `com.github.awesomemotive:pushengage-android-sdk` | `1.0.0` |
+| Android library (transitive via the plugin) | `com.github.awesomemotive:pushengage-android-sdk` | `1.0.0` — the plugin's own pin. Native Android `1.0.1` (fix release) exists, but plugin `1.1.0` still resolves `1.0.0`; don't override it in the app's Gradle files. See KI-A010..KI-A012. |
 
 As of iOS native `1.0.0` the iOS pod is **split in two**: the app `Runner` target gets `PushEngage` (transitively, via the plugin's podspec), while the NSE/NCE extension targets get `PushEngageExtension` (the extension-safe pod, which `PushEngage` depends on). See `install.md`, `nse-setup.md`, and `nce-setup.md`.
 
@@ -136,7 +136,7 @@ TriggerCampaign, DynamicSegment, IdentifyFields, and TrackEventPayload implement
 
 | Layer | Minimum |
 |---|---|
-| Flutter SDK | `>=3.22.2` (raised in `1.1.0`; was `>=3.3.0`) |
+| Flutter SDK | `>=3.22.2` (raised in `1.1.0`; was `>=3.3.0`). On an older Flutter, `flutter pub get` fails version solving — check before bumping (FLUTTER-BP-13 / FLUTTER-AUDIT-16 / KI-F015). |
 | Dart | `>=3.4.3 <4.0.0` |
 | iOS deployment target | `15.0` — the plugin podspec (`s.platform = :ios, '15.0'`) and the transitive `PushEngage`/`PushEngageExtension` `1.1.0` pods all require iOS 15.0. `flutter pub get` doesn't check it, so the constraint surfaces at `pod install` — set `platform :ios, '15.0'` in `ios/Podfile` and the `Runner` deployment target (KI-F013 / FLUTTER-AUDIT-15). The SDK example app uses `15.0`. |
 | Android `minSdk` | `21` (the plugin's minimum). Native PushEngage Android SDK supports down to API 16, but the Flutter plugin caps at 21. |
@@ -172,7 +172,7 @@ Some earlier setup guides show these older values. Use this matrix as the source
 
 ## Known-issue version bounds
 
-Maintained in `pushengage-debug/known-issues.md`. Flutter entries use IDs `KI-F001..KI-F014`. Each row references this matrix's `1.1.0` plugin baseline (with underlying native pins `PushEngage 1.1.0` + `PushEngageExtension 1.1.0` / `pushengage-android-sdk 1.0.0`).
+Maintained in `pushengage-debug/known-issues.md`. Flutter entries use IDs `KI-F001..KI-F015`; cross-platform entries (`KI-X…`) also apply. Each row references this matrix's `1.1.0` plugin baseline (with underlying native pins `PushEngage 1.1.0` + `PushEngageExtension 1.1.0` / `pushengage-android-sdk 1.0.0`).
 
 ---
 

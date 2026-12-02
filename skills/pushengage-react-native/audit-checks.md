@@ -38,7 +38,7 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **Files to check:** `ios/Podfile`.
 
-**Pattern:** Inside an NSE or NCE target block, any `pod 'PushEngage', '<x>'` (the old app-side pod) — e.g. `~>0.0.5`, `0.0.5`, `0.0.6` — OR `pod 'PushEngageExtension', '<x>'` where `<x>` < `1.0.0`. As of 1.0.0 extension targets must link the extension-safe `PushEngageExtension` pod, not the app-side `PushEngage` pod.
+**Pattern:** Inside an NSE or NCE target block, any `pod 'PushEngage', '<x>'` (the old app-side pod) — e.g. `~>0.0.5`, `0.0.5`, `0.0.6` — OR `pod 'PushEngageExtension', '<x>'` where `<x>` is anything other than `1.1.0` — including a `1.0.0` pin left over from the previous baseline. The plugin's transitive `PushEngage 1.1.0` requires `PushEngageExtension 1.1.0` exactly, so any other extension pin fails at `pod install`. As of 1.0.0 extension targets must link the extension-safe `PushEngageExtension` pod, not the app-side `PushEngage` pod.
 
 **Categorize:** Likely cause — `pod 'PushEngage'` in an extension target (or a `PushEngageExtension` pin other than `1.1.0`) conflicts with the plugin's transitive exact `1.1.0` resolution and fails at `pod install` / breaks rich-push. A customer upgrading from the prior spoke baseline will have `pod 'PushEngage', '0.0.6'` in their NSE/NCE blocks — that is now both stale AND the wrong pod; it must move to `pod 'PushEngageExtension', '1.1.0'`.
 

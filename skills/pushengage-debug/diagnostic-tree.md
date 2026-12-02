@@ -326,7 +326,7 @@ If the log shows `Eligible message: <id>` (Android) / the iOS equivalent but not
 ### 8.3 — Button does nothing
 
 - **Action type spelling** on the dashboard must be exactly `open_url`, `request_notification_permission`, `dismiss`, or `custom` (lowercase). Anything else is inert: no click, message stays. Only that button is affected.
-- **`open_url` with a non-http(s) URL** (custom scheme) is refused; the message still closes (KI-A009). Use a `custom` action.
+- **`open_url` with a non-http(s) URL** (custom scheme) is refused; the message still closes (KI-X001). Use a `custom` action.
 - **`custom` with no handler/listener** → click recorded, message closes, app never notified → 8.4.
 - The HTML must call `PEBridge.handleAction('<key>')` with a key that exists in the campaign's actions map; an unknown key leaves the message up.
 
