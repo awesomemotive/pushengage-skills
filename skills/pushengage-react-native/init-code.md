@@ -52,7 +52,8 @@ export default function App() {
     const subscription: EventSubscription = PushEngage.onValueChanged((data) => {
       const { deepLink, data: payload } = data;
       // Customer-specific deep-link routing.
-      // E.g., navigation.navigate(deepLink), or pattern-match on deepLink.
+      // E.g., navigationRef.navigate(...) via a container ref (the root sits above
+      // the navigator, so no `navigation` object is in scope), or pattern-match on deepLink.
       console.log('Deep link:', deepLink, 'payload:', payload);
     });
 
@@ -179,6 +180,10 @@ The customer does NOT need to:
 - `ios/Podfile` — auto-edit + announce (covered in `install.md`).
 - `android/app/build.gradle`, `android/AndroidManifest.xml` — auto-edit + announce (covered in `install.md`).
 
+## In-App Messaging (optional, plugin ≥ 1.1.0)
+
+No init change and no activation call. If campaigns use `custom` buttons, add `PushEngage.onIAMCustomAction(cb)` next to `onValueChanged` in the root `useEffect` and `.remove()` it on cleanup (RN-BP-14). Don't call `setIAMCustomActionHandler` from the AppDelegate — the module owns it. Template and `triggerIAMEvent`: `in-app-messaging.md`.
+
 ## Next
 
-`permission-flow.md` for the runtime permission flow, then `nse-setup.md` for rich notifications.
+`permission-flow.md` for the runtime permission flow, then `nse-setup.md` for rich notifications. For in-app messages → `in-app-messaging.md`.
