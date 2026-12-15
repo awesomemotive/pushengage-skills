@@ -58,7 +58,7 @@ allprojects {
 }
 ```
 
-(The example app also uses `4.4.2` since SDK 1.0.1.)
+(The SDK's example app uses `4.4.2` since SDK 1.0.1 — classpath in `example/android/build.gradle`, `apply plugin: 'com.google.gms.google-services'` in `example/android/app/build.gradle`. Both halves are required: the classpath only makes the plugin available; Step 2c applies it.)
 
 ### Step 2c — `android/app/build.gradle` (app-level)
 
@@ -71,7 +71,9 @@ apply plugin: "com.facebook.react"
 apply plugin: "com.google.gms.google-services"   // REQUIRED — RN-BP-11 / KI-RN010
 ```
 
-(If the project uses the plugins block syntax, use `id("com.google.gms.google-services")` instead.)
+(If the project uses the plugins block syntax, declare `id("com.google.gms.google-services") version "4.4.2" apply false` in the root/settings `plugins {}` block instead of the classpath, and `id("com.google.gms.google-services")` in the app module's `plugins {}`.)
+
+Put the line at the bottom of the existing `apply plugin:` list (after `com.android.application`), as the SDK example does. Check: `grep -n google-services android/build.gradle android/app/build.gradle` must show both the classpath and the `apply plugin` line (RN-AUDIT-15).
 
 Add Firebase BOM + Messaging dependencies — the RN plugin does NOT bring Firebase transitively:
 

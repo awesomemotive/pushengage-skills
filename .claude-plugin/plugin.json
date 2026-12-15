@@ -2,7 +2,7 @@
   "name": "pushengage",
   "displayName": "PushEngage",
   "description": "Integrate and debug the PushEngage mobile SDK (push notifications and in-app messaging) across iOS, Android, Flutter, and React Native.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "MIT",
   "keywords": ["pushengage", "push-notifications", "in-app-messaging", "apns", "fcm", "ios", "android", "flutter", "react-native"]
 }

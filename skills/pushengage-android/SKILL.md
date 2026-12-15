@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with any agent that supports the Agent Skills (SKILL.md) standard, including Claude Code and Cowork. Needs filesystem read access and a shell to detect the project type; some steps fetch allowlisted documentation URLs.
 metadata:
   author: PushEngage
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # PushEngage — Android Spoke
@@ -138,7 +138,7 @@ If the customer says any of the following — or if Part 4 verification fails �
 - "Build fails" (Gradle sync, manifest merger, duplicate class, etc.)
 - "App force-closes on launch after install" (often an `Application` init order issue or missing `google-services.json`)
 - "Subscriber count looks wrong" / "I'm not registering as a subscriber"
-- "Deep link from notification doesn't open the right screen"
+- "Deep link from notification doesn't open the right screen" (SDK `1.1.0`+: `setNotificationOpenHandler` + the `com.pushengage.auto_handle_deeplink_url` manifest switch — see `version-matrix.md`; on `<= 1.0.1`, taps after a cold open from a notification can stop working, KI-A013)
 - "In-app message never appears" / "in-app button does nothing" / "custom action never reaches my code" / "`setIAMCustomActionHandler { }` doesn't compile" → diagnostic tree Branch 8 + `in-app-messaging.md` (KI-A008 for the lambda compile error)
 
 The debug skill handles audit + known-issues + symptom tree.

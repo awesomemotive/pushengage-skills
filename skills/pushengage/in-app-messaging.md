@@ -17,8 +17,8 @@ Dashboard-designed HTML messages that the SDK displays inside the app at a momen
 
 | SDK | Minimum version | Notes |
 |---|---|---|
-| iOS | `1.1.0` | Min deployment target rises to **iOS 15.0** (from 12.0). |
-| Android | `1.0.0` | No setup change. Native apps should pin `1.0.1` (fix release, same API). |
+| iOS | `1.1.0` | Min deployment target rises to **iOS 15.0** (from 12.0). Current native release is `1.2.0` (Swift Package Manager only; adds `setIAMInsetsProvider`); `1.1.0` is the last CocoaPods version. |
+| Android | `1.0.0` | No setup change. Native apps should pin `1.1.0` (current; adds `setIAMInsetsProvider`, includes the `1.0.1` fixes). |
 | Flutter | `1.1.0` | Transitive iOS `1.1.0` / Android `1.0.0`; Podfile needs `platform :ios, '15.0'`. |
 | React Native | `1.1.0` | Transitive iOS `1.1.0` / Android `1.0.0`. |
 

@@ -107,7 +107,7 @@ Note: `Application.onCreate` won't compile (no Activity context) — but custome
 - No version at all.
 
 **Category:** Worth fixing.
-**Fix:** pin exactly to the version in `version-matrix.md` (currently `1.0.1`). An exact `1.0.0` pin is not loose, but recommend moving it to `1.0.1` — a fix release with no API change (KI-A010, KI-A011, KI-A012).
+**Fix:** pin exactly to the version in `version-matrix.md` (currently `1.1.0`). An exact `1.0.0` / `1.0.1` pin is not loose, but recommend moving it to `1.1.0` — additive, no install-step change, and it carries the fixes for KI-A010..KI-A013.
 
 ## Check ANDROID-AUDIT-09 — App ID UUID hardcoded
 

@@ -1,12 +1,12 @@
 # iOS — In-App Messaging (IAM)
 
-Available from iOS SDK **`1.1.0`** (the pinned baseline in `version-matrix.md`). Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than iOS code.
+Available from iOS SDK **`1.1.0`**; the current version in `version-matrix.md` is **`1.2.0`** (SPM only), which adds `setIAMInsetsProvider` (below). Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than iOS code.
 
 ## What IAM needs on iOS
 
 | Item | Required? | Notes |
 |---|---|---|
-| `pod 'PushEngage', '1.1.0'` / SPM `PushEngage` product at tag `1.1.0` | Yes | IAM lives in the existing app module. **No new pod, no new SPM product.** NSE/NCE targets (`PushEngageExtension`) have no IAM. |
+| SPM `PushEngage` product, Up to Next Major from `1.2.0` (or, on an existing CocoaPods app, `pod 'PushEngage', '1.1.0'`) | Yes | IAM lives in the existing app module. **No new pod, no new SPM product.** NSE/NCE targets (`PushEngageExtension`) have no IAM. |
 | Deployment target **iOS 15.0+** | Yes | `1.1.0` raised the floor from 12.0 to 15.0 (KI-009 / IOS-BP-17). Apps that must keep iOS 12–14 stay on `1.0.0` without IAM. |
 | `setAppID(id:)` + `setInitialInfo(for:with:)` in `application(_:didFinishLaunchingWithOptions:)` | Yes (already part of the push integration) | Nothing else. No push subscription, no notification permission. `setInitialInfo` must run **synchronously inside** `didFinishLaunching` (IOS-BP-14) — SwiftUI apps need `@UIApplicationDelegateAdaptor` (the templates in `init-code.md` already do this). |
 | `BGTaskSchedulerPermittedIdentifiers` = `com.pushengage.iam.refresh` + Background Modes → **Background fetch** | Optional | Lets campaigns refresh in the background (opportunistic, ~6 h earliest). **Both or neither** (IOS-BP-15). Without them the SDK logs one line at launch and refreshes on app open only. |
@@ -113,6 +113,27 @@ func application(_ application: UIApplication,
     return true
 }
 ```
+
+### `setIAMInsetsProvider` — keep banners clear of a tab bar (SDK `1.2.0`+)
+
+Optional. Top and bottom banners sit just inside the safe area, so a bottom banner can cover a tab bar or toolbar. Register a provider once at launch (in `didFinishLaunchingWithOptions`, next to `setIAMCustomActionHandler`):
+
+```swift
+PushEngage.setIAMInsetsProvider { _ in
+    UIEdgeInsets(top: 0, left: 0, bottom: 64, right: 0)   // points, on top of the safe area
+}
+```
+
+```objc
+[PushEngage setIAMInsetsProvider:^UIEdgeInsets(PEIAMMessageInfo * _Nonnull message) {
+    return UIEdgeInsetsMake(0, 0, 64, 0);
+}];
+```
+
+- Only `top` is used for top banners and only `bottom` for bottom banners. `message.messageId` and `message.position` (`.top` / `.bottom`) say which banner is being laid out.
+- Called on the main thread right before each banner appears and when the screen size or orientation changes; not otherwise. To follow a real tab bar, measure it inside the closure (the SDK README, "Keeping Banners Clear of Your Navigation", has a `UITabBarController` example). Capture view controllers `[weak self]` — the SDK keeps the provider until replaced.
+- Negative values count as 0; the space is capped at half the usable height. `nil` removes the provider. Center and full-screen messages never call it.
+- Not available on CocoaPods (`1.1.0`): it needs the SPM `1.2.0` package.
 
 ## How messages are presented (why SwiftUI just works)
 

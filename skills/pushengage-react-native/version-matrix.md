@@ -13,9 +13,11 @@ Single source of truth for RN-SDK-version-pinned data. Other files in this spoke
 | Layer | Coordinate | Version |
 |---|---|---|
 | iOS pod (transitive via the plugin) | `PushEngage` | `1.1.0` (pinned exactly) |
-| Android library (transitive via the plugin) | `com.github.awesomemotive:pushengage-android-sdk` | `1.0.0` — the plugin's own pin. Native Android `1.0.1` (fix release) exists, but plugin `1.1.0` still resolves `1.0.0`; don't override it in the app's Gradle files. See KI-A010..KI-A012. |
+| Android library (transitive via the plugin) | `com.github.awesomemotive:pushengage-android-sdk` | `1.0.0` — the plugin's own pin. Native Android `1.0.1` and `1.1.0` exist, but plugin `1.1.0` still resolves `1.0.0`; don't override it in the app's Gradle files. See KI-A010..KI-A013. |
 
 > NOTE: on iOS the plugin's transitive `PushEngage 1.1.0` is the app-side pod; extension targets (NSE/NCE) link the separate extension-safe `PushEngageExtension 1.1.0` pod (see `install.md` / `nse-setup.md`). The transitive pin is build-authoritative — it's what `pod install` resolves.
+>
+> Native iOS `1.2.0` (2026-12-06) is Swift Package Manager only and is **not** used by this plugin: the plugin's podspec pins `s.dependency 'PushEngage', '1.1.0'` (the last pod, iOS 15.0), and RN's `min_ios_version_supported` (15.1 on RN 0.78) already clears that floor. Never add the `pushengage-ios-sdk` Swift package to an RN app as well — two copies of the modules cause duplicate-symbol / module errors (KI-012).
 
 ## React Native compatibility split
 
