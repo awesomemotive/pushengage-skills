@@ -50,11 +50,11 @@ Platform-specific rules live in each platform spoke's `best-practices.md` (e.g.,
 
 ## XP-BP-06 — Pin the SDK version per the platform spoke's version matrix
 
-**Rule:** Native iOS and Android integrations pin to an exact version (`pod 'PushEngage', '1.1.0'`, exact gradle coordinate). Flutter and React Native follow their own spoke rules (FLUTTER-BP-10, RN-BP-10), which allow a caret pin at the plugin layer.
+**Rule:** Native Android pins an exact Gradle coordinate (`com.github.awesomemotive:pushengage-android-sdk:1.1.0`). Native iOS on CocoaPods pins exactly (`pod 'PushEngage', '1.1.0'` — the last pod). Native iOS on Swift Package Manager (the only channel from `1.2.0`) uses the rule the SDK README prescribes, **Up to Next Major Version** from the matrix version (`1.2.0`); `Package.resolved` records the exact resolved version, so commit it. Flutter and React Native follow their own spoke rules (FLUTTER-BP-10, RN-BP-10), which allow a caret pin at the plugin layer.
 
-**Why:** The native SDKs are now at iOS 1.1.0 / Android 1.0.1 and the plugins at Flutter 1.1.0 / React Native 1.1.0 (In-App Messaging arrived in iOS 1.1.0, Android 1.0.0, and both 1.1.0 plugins); a non-exact range on a native pod or gradle dep can still quietly upgrade and break a working integration, so pin native deps exactly. The plugin layers (pub/npm) pin their transitive native SDKs exactly, so the caret there doesn't reintroduce drift.
+**Why:** The native SDKs are now at iOS 1.2.0 (SPM only; 1.1.0 on CocoaPods) / Android 1.1.0 and the plugins at Flutter 1.1.0 / React Native 1.1.0 (In-App Messaging arrived in iOS 1.1.0, Android 1.0.0, and both 1.1.0 plugins); a non-exact range on a native pod or gradle dep can still quietly upgrade and break a working integration, so pin those exactly. SPM's Up to Next Major only moves when the customer runs Update Package, and stays inside the major version. The plugin layers (pub/npm) pin their transitive native SDKs exactly, so the caret there doesn't reintroduce drift.
 
-**How to apply:** Audit check: flag any non-exact version pin in Podfile / Package.swift / build.gradle for the PushEngage SDK. For pubspec.yaml / package.json, defer to FLUTTER-BP-10 / RN-BP-10 — don't flag the caret form those rules prescribe.
+**How to apply:** Audit check: flag any non-exact version pin in Podfile / build.gradle for the PushEngage SDK, and in SPM flag a `branch` / `revision` rule or a lower bound below the matrix version — not Up to Next Major (or exact) from it. For pubspec.yaml / package.json, defer to FLUTTER-BP-10 / RN-BP-10 — don't flag the caret form those rules prescribe.
 
 ## XP-BP-07 — Disable verbose logs in production builds
 

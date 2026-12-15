@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with any agent that supports the Agent Skills (SKILL.md) standard, including Claude Code and Cowork. Needs filesystem read access and a shell to detect the project type; some steps fetch allowlisted documentation URLs.
 metadata:
   author: PushEngage
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # PushEngage — iOS Spoke
@@ -33,7 +33,7 @@ This is the happy path. Follow the parts strictly in order — earlier artifacts
 Before touching anything, gather:
 
 1. iOS deployment target (read project file / `Podfile` `platform :ios, 'X.Y'`).
-2. Package manager: SPM only / CocoaPods only / both / neither (look for `Podfile`, `Package.swift`, `Pods/`, SPM `Package.resolved`).
+2. Package manager: SPM only / CocoaPods only / both / neither (look for `Podfile`, `Package.swift`, `Pods/`, SPM `Package.resolved`), and whether PushEngage is already installed through one of them. SDK `1.2.0`+ is SPM-only; CocoaPods stops at `1.1.0`.
 3. UI framework: UIKit (find `AppDelegate.swift`) or SwiftUI (find `@main struct` and `@UIApplicationDelegateAdaptor`).
 4. Existence of any other SDK that swizzles `UIApplicationDelegate` (search for `FirebaseApp.configure`, `OneSignal.initialize`, `Branch.getInstance`, etc.).
 5. Whether the customer already has a PushEngage account + site → ask the customer.
@@ -53,7 +53,7 @@ Do not proceed to Part 3 until both steps confirm.
 
 #### 3a — Install
 
-Read `install.md`. Choose SPM vs CocoaPods per the decision rule there.
+Read `install.md`. Choose SPM vs CocoaPods per the decision rule there: greenfield → SPM `1.2.0` (Up to Next Major); PushEngage already on CocoaPods → stay on `1.1.0` and offer the SPM migration for `1.2.0`+. Never install PushEngage through both (IOS-BP-18).
 
 - **Auto-edit + announce posture:** Podfile, Package.swift dep additions. Show the diff in chat, apply.
 - Run `pod install` (CocoaPods path) and confirm success.
@@ -125,6 +125,8 @@ If the customer says any of the following — or if Part 4 verification fails �
 - "Subscriber count looks wrong" / "I'm not registering as a subscriber"
 - "App crashes on launch after install"
 - "Build fails" (from `1.1.0`: also "pod install says PushEngage (1.1.0) does not support iOS 12/13/14" → KI-009 / IOS-AUDIT-18)
+- "Duplicate symbols" / module errors after adding the Swift package → KI-012 / IOS-AUDIT-19 (PushEngage in both CocoaPods and SPM)
+- "`pod install` can't find PushEngage 1.2.0" → KI-013 / IOS-AUDIT-19 (CocoaPods stops at `1.1.0`; use SPM for `1.2.0`)
 - "In-app message never appears" / "in-app button does nothing" / "custom action never reaches my code" → diagnostic tree Branch 8 + `in-app-messaging.md`
 
 The debug skill handles audit + known-issues + symptom tree.

@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with any agent that supports the Agent Skills (SKILL.md) standard, including Claude Code and Cowork. Needs filesystem read access and a shell to detect the project type; some steps fetch allowlisted documentation URLs.
 metadata:
   author: PushEngage
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # PushEngage — React Native Spoke
@@ -149,7 +149,7 @@ Escalate to `pushengage-debug/SKILL.md` when:
 ## Edit posture per file class
 
 - **Auto-edit + announce:** `package.json`, `ios/Podfile`, `android/build.gradle`, `android/settings.gradle`, `android/app/build.gradle`, `android/gradle.properties`, `AndroidManifest.xml`, `Info.plist`, NSE `Info.plist`, `google-services.json` placement.
-- **Diff + confirm:** `index.js` / `index.tsx`, `ios/<App>/AppDelegate.mm`, root `App.tsx` (when adding listener). Entry-point code.
+- **Diff + confirm:** `index.js` / `index.tsx`, `ios/<App>/AppDelegate.swift` (RN ≥ 0.77 templates) or `AppDelegate.mm` (upgraded apps), root `App.tsx` (when adding listener). Entry-point code.
 - **Customer-driven (you instruct):** Xcode UI — NSE/NCE target creation, App Groups capability, Push Notifications + Background Modes capabilities. Don't `.pbxproj`-edit.
 - **Never touch:** anything outside integration scope. No formatting passes, no RN version bumps, no Gradle bumps beyond required.
 
@@ -172,7 +172,7 @@ The RN spoke references content files from the iOS and Android spokes to avoid d
 - **Don't invent PushEngage method names.** Check `version-matrix.md`. If unsure, fetch an allowlisted URL from `references.md`. If still unsure, say so.
 - **Use `version-matrix.md` as the source of truth for the package name and pod pins** — scoped import, and `PushEngageExtension 1.1.0` for NSE/NCE targets.
 - **Don't copy the SDK's example app verbatim.** It has two known gaps: missing `POST_NOTIFICATIONS` in Manifest, unconditional `enableLogging(true)`. (It DOES apply `com.google.gms.google-services` — that step is still required in customer apps.) The skill's `install.md` and `init-code.md` cover the correct patterns.
-- **Don't auto-edit `index.js` or `AppDelegate.mm` without showing the diff and getting confirmation.** Entry-point code is diff + confirm.
+- **Don't auto-edit `index.js` or the AppDelegate (`AppDelegate.swift` / `AppDelegate.mm`) without showing the diff and getting confirmation.** Entry-point code is diff + confirm.
 - **Don't touch files outside integration scope.**
 - **Don't fetch URLs not in `references.md`.**
 - **Don't ask the customer for Service Account JSON or `.p12` contents in chat.** Both are secrets — they upload directly to the dashboard.

@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with any agent that supports the Agent Skills (SKILL.md) standard, including Claude Code and Cowork. Needs filesystem read access and a shell to detect the project type; some steps fetch allowlisted documentation URLs.
 metadata:
   author: PushEngage
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # PushEngage — Flutter Spoke
@@ -71,8 +71,8 @@ Single-platform: just one site, one UUID.
 Read `install.md`. Apply:
 
 - `pubspec.yaml` — bump or add `pushengage_flutter_sdk: ^1.1.0`. Run `flutter pub get`.
-- Android: `android/settings.gradle`, `android/build.gradle`, `android/app/build.gradle`, `AndroidManifest.xml`, `google-services.json`.
-- iOS: `ios/Podfile` (platform + post_install + NSE/NCE targets when applicable), `Info.plist`, `cd ios && pod install`.
+- Android: `android/settings.gradle(.kts)`, `android/build.gradle(.kts)` (**JitPack repository is required** — Kotlin DSL `maven { url = uri("https://jitpack.io") }`, Groovy `maven { url 'https://jitpack.io' }`), `android/app/build.gradle(.kts)`, `AndroidManifest.xml`, `google-services.json`.
+- iOS: `ios/Podfile` (`platform :ios, '15.0'` + post_install + NSE/NCE targets when applicable), Runner **Minimum Deployments** 15.0, `Info.plist`, `cd ios && pod install`.
 
 **Auto-edit + announce posture** for all config files: `pubspec.yaml`, `Podfile`, `android/build.gradle*`, `settings.gradle*`, `AndroidManifest.xml`, `Info.plist`. Show the diff, then apply.
 
@@ -155,6 +155,7 @@ If the customer says any of the following — or if Part 5 verification fails �
 - "`flutter pub get` succeeded but `PushEngage.X()` says no such method" → FLUTTER-AUDIT-01 / KI-F001 (stale `^0.0.1`).
 - "Gradle build fails: `google-services.json` missing" → FLUTTER-AUDIT-06.
 - "`flutter pub get`: version solving failed … requires Flutter SDK version >=3.22.2" → FLUTTER-AUDIT-16 / KI-F015.
+- "Android build: Could not find com.github.awesomemotive:pushengage-android-sdk" → FLUTTER-AUDIT-17 / KI-F016 (JitPack repository missing).
 - "`pod install` fails: pushengage_flutter_sdk (1.1.0) / PushEngage (1.1.0) does not support iOS 12.0–14.x" → FLUTTER-AUDIT-15 / KI-F013 (Podfile `platform :ios, '15.0'`).
 - "In-app message never appears" / "in-app button does nothing" / "`onIAMCustomAction` never fires" → diagnostic tree Branch 8 + `in-app-messaging.md`.
 
