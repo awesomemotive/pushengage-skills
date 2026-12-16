@@ -231,6 +231,18 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **Fix:** upgrading Flutter is the customer's decision — ask, don't upgrade it yourself. If they upgrade to `>=3.22.2`, re-run `flutter pub get` and `cd ios && pod install`. If they can't, pin exactly `pushengage_flutter_sdk: 1.0.0` (not `^1.0.0`) and tell them In-App Messaging is unavailable.
 
+## FLUTTER-AUDIT-17 — JitPack repository missing (Android)
+
+**Files to check:** `android/build.gradle.kts` / `android/build.gradle` (`allprojects { repositories { … } }`), `android/settings.gradle.kts` / `android/settings.gradle` (`dependencyResolutionManagement { repositories { … } }`).
+
+**Pattern:** no `jitpack.io` entry in any repositories block the app module resolves against.
+
+**Categorize:** Likely cause when the Android build fails with `Could not find com.github.awesomemotive:pushengage-android-sdk:1.0.0`; otherwise Worth fixing.
+
+**References:** KI-F016, `install.md` Step 2b.
+
+**Fix:** add `maven { url = uri("https://jitpack.io") }` (Kotlin DSL) or `maven { url 'https://jitpack.io' }` (Groovy) to `allprojects { repositories { … } }` — or to `dependencyResolutionManagement { repositories { … } }` when the project declares repositories centrally. The `allprojects` block inside the plugin's own `android/build.gradle` does not cover the app.
+
 ---
 
 ## Categorization summary

@@ -105,9 +105,14 @@ An Apple-specific capability that lets the main app and its extensions share dat
 
 A runtime mechanism where the SDK replaces the customer's `UIApplicationDelegate` / `UNUserNotificationCenterDelegate` methods with PushEngage-aware ones. Enabled by `PushEngage.swizzleInjection(isEnabled: true)`. Default and recommended. Disabled when another SDK also swizzles (e.g., Firebase Messaging with default config) or when the customer's policy disallows runtime swizzling — in which case the customer must wire four delegate methods manually. See the iOS spoke.
 
-## Auto Handle Deeplink — iOS only
+## Auto Handle Deeplink
 
-An Info.plist flag (`PushEngageAutoHandleDeeplinkURL`) that controls whether the SDK auto-opens URLs received in notifications. Defaults to `false` in the SDK — http URLs are NOT auto-opened unless the flag is set to `YES`. A common source of "deep link doesn't work" customer reports.
+Whether the SDK opens a notification's link itself or leaves it to the app's notification open handler. The defaults are opposite per platform:
+
+- **iOS:** Info.plist flag `PushEngageAutoHandleDeeplinkURL`, default `NO` — links go to the handler (`actionID`, and from SDK `1.2.0` `url`) and are NOT auto-opened unless the flag is `YES`, which auto-opens `http`/`https` links only. A common source of "deep link doesn't work" customer reports.
+- **Android (SDK `1.1.0`+):** manifest `<meta-data android:name="com.pushengage.auto_handle_deeplink_url">`, default `true` — the SDK opens the link (any scheme); set `false` to navigate from `setNotificationOpenHandler` instead.
+
+On both, the open handler's `urlOpenedBySdk` says whether the SDK already opened the link (iOS `1.2.0`+, Android `1.1.0`+). Cross-platform apps should set the switch explicitly on each platform.
 
 ## Sandbox vs Production APNs
 

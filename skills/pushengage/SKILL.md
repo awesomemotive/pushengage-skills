@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with any agent that supports the Agent Skills (SKILL.md) standard, including Claude Code and Cowork. Needs filesystem read access and a shell to detect the project type; some steps fetch allowlisted documentation URLs.
 metadata:
   author: PushEngage
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # PushEngage — Entry Skill
@@ -79,7 +79,7 @@ These skills cover **SDK integration and debugging in the customer's codebase**.
 
 ## In-App Messaging
 
-In-app messages (dashboard-designed banners / modals / full-screen takeovers shown inside the app) are a separate channel from push and need only the App ID — no subscription, no notification permission. The platform-independent semantics (triggers, audience, action buttons, frequency caps, troubleshooting checklist) live in `in-app-messaging.md` in this folder; each spoke has its own `in-app-messaging.md` with the platform API and templates. Routing is the same as for push — detect the platform, hand off to the spoke, and the spoke reads its IAM file when the intent is "set up / debug in-app messages". IAM ships from iOS `1.1.0`, Android `1.0.0`, Flutter `1.1.0`, React Native `1.1.0`; older SDKs have no IAM API.
+In-app messages (dashboard-designed banners / modals / full-screen takeovers shown inside the app) are a separate channel from push and need only the App ID — no subscription, no notification permission. The platform-independent semantics (triggers, audience, action buttons, frequency caps, troubleshooting checklist) live in `in-app-messaging.md` in this folder; each spoke has its own `in-app-messaging.md` with the platform API and templates. Routing is the same as for push — detect the platform, hand off to the spoke, and the spoke reads its IAM file when the intent is "set up / debug in-app messages". IAM ships from iOS `1.1.0`, Android `1.0.0`, Flutter `1.1.0`, React Native `1.1.0`; older SDKs have no IAM API. Current native releases: iOS `1.2.0` (Swift Package Manager only — `1.1.0` is the last CocoaPods version; min iOS 15.0) and Android `1.1.0` (JitPack); each spoke's `version-matrix.md` is the source of truth.
 
 ## Concepts
 

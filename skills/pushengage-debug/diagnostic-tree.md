@@ -304,7 +304,7 @@ IAM is a separate channel from push: it needs only the App ID, so none of Branch
 
 ### 8.1 — Does the installed SDK have IAM at all?
 
-- iOS `< 1.1.0`, Android `< 1.0.0`, Flutter `< 1.1.0`, RN `< 1.1.0` → no IAM API. Upgrade per the spoke's `version-matrix.md`. Wrapper apps: check the resolved native versions in `Podfile.lock` / Gradle, not just the plugin pin.
+- iOS `< 1.1.0`, Android `< 1.0.0`, Flutter `< 1.1.0`, RN `< 1.1.0` → no IAM API (`setIAMInsetsProvider` additionally needs iOS `1.2.0` / Android `1.1.0`). Upgrade per the spoke's `version-matrix.md`. Wrapper apps: check the resolved native versions in `Podfile.lock` / Gradle, not just the plugin pin.
 - Symptom "`triggerIAMEvent` is not a function / no such method / no member" → this is the answer.
 
 ### 8.2 — Message never appears

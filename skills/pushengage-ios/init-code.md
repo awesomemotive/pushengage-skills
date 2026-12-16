@@ -185,8 +185,11 @@ Optional but commonly needed. Add inside `didFinishLaunchingWithOptions` after `
 ```swift
 PushEngage.setNotificationOpenHandler { result in
     // result.notification.additionalData
-    // result.notificationAction.actionID
-    // navigate based on the actionID / deeplink
+    let action = result.notificationAction
+    // SDK 1.2.0+: `url` is the tapped link; skip it if the SDK already opened it
+    // (PushEngageAutoHandleDeeplinkURL = YES). On CocoaPods 1.1.0, use action.actionID.
+    guard let url = action.url, !action.urlOpenedBySdk else { return }
+    // navigate based on url
 }
 
 PushEngage.setNotificationWillShowInForegroundHandler { notification, completion in

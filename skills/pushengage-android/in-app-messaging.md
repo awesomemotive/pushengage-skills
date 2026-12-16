@@ -1,6 +1,6 @@
 # Android — In-App Messaging (IAM)
 
-Available from Android SDK **`1.0.0`**; the pinned baseline in `version-matrix.md` is **`1.0.1`**, which fixes a crash when an in-app message is shown on a device without a working WebView (KI-A010). `0.1.0` and earlier have no IAM API. Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than Android code.
+Available from Android SDK **`1.0.0`**; the pinned baseline in `version-matrix.md` is **`1.1.0`** (`1.0.1` fixed a crash when an in-app message is shown on a device without a working WebView, KI-A010; `1.1.0` adds `setIAMInsetsProvider`, see API). `0.1.0` and earlier have no IAM API. Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than Android code.
 
 ## What IAM needs on Android
 
@@ -8,7 +8,7 @@ Available from Android SDK **`1.0.0`**; the pinned baseline in `version-matrix.m
 
 | Item | Required? | Notes |
 |---|---|---|
-| `com.github.awesomemotive:pushengage-android-sdk:1.0.1` | Yes | Same coordinate as push (`install.md`). No new dependency — IAM reuses the SDK's bundled Room / WorkManager / OkHttp. |
+| `com.github.awesomemotive:pushengage-android-sdk:1.1.0` | Yes | Same coordinate as push (`install.md`). No new dependency — IAM reuses the SDK's bundled Room / WorkManager / OkHttp. |
 | `Builder().addContext(...).setAppId(...).build()` in `Application.onCreate()` | Yes (already part of push) | Must be the `Application` class, not an Activity, so the SDK's activity-lifecycle callbacks see the first `onResume`. |
 | Manifest entries / permissions / `<queries>` | No | The SDK's own library manifest adds an internal `<provider>` (activity tracker) that manifest merger brings in automatically; the host adds nothing. |
 | ProGuard / R8 rules | No | From `1.0.0` the AAR ships consumer rules (Gson models, Retrofit interfaces, the WebView `@JavascriptInterface`), so minified release builds work with no host configuration. |
@@ -136,6 +136,22 @@ class PEApplication : Application() {
 
 Only add the handler block if the customer's campaigns use (or will use) `custom` buttons. Don't add `triggerIAMEvent` calls to `onCreate` — they belong at the product moments the campaigns key off.
 
+### `setIAMInsetsProvider` — keep banners clear of a bottom navigation bar (SDK `1.1.0`+)
+
+Optional. Register once in `Application.onCreate()`:
+
+```java
+PushEngage.setIAMInsetsProvider(message -> new PEIAMInsets(0, 64));   // top, bottom in dp
+```
+
+```kotlin
+PushEngage.setIAMInsetsProvider { _ -> PEIAMInsets(0, 64) }   // fun interface: a Kotlin lambda works
+```
+
+- Values are **dp**, on top of the system bars and the SDK's 16dp margin. Only `top` is used for top banners, only `bottom` for bottom banners. Return `PEIAMInsets.ZERO` for the standard layout.
+- `message` (`PEIAMMessageInfo`) has `messageId`, `position` (`PEIAMPosition.TOP` / `BOTTOM`) and `activity`, so the provider can measure the current screen's bar (`message.getActivity().findViewById(...)`, divided by display density; leave out the bar's bottom padding in edge-to-edge apps).
+- Called on the main thread before each top/bottom banner appears and after configuration changes such as rotation. Negative → 0, capped at half the screen height, a throwing provider counts as 0. `null` removes it. Center and full-screen messages never call it.
+
 ## Verification
 
 1. Customer creates and publishes an **app-open** campaign (any position, with a Dismiss button) on the dashboard.
@@ -153,6 +169,7 @@ If nothing appears → `../pushengage-debug/diagnostic-tree.md` Branch 8, with t
 - **Periodic sync uses WorkManager** (~6 h, network-constrained). If the host app disabled WorkManager's default initializer without providing its own, the SDK logs a scheduling failure and only syncs on app open — IAM still works, just refreshes less often.
 - **`enableLogging(true)` before `build()`** to see IAM init logs, including the `IAM Database Summary` dump of synced campaigns.
 - **Devices without a working WebView** (provider missing, disabled, or mid-update): on `1.0.0` creating the message view crashed the app; from `1.0.1` the message is skipped and the queue moves on (KI-A010).
+- **Banners covering a bottom navigation bar** (SDK `1.1.0`+): use `setIAMInsetsProvider` (API section above).
 - **Swipe-to-dismiss** applies to `center` modals only (not banners), and only when the campaign enables tap-to-dismiss.
 - **`open_url` refuses non-http(s) schemes** (`myapp://…` does nothing except log and dismiss) — KI-X001.
 - **Subscriber-data audience rules** (segments, `attr.*`, geo) stay deferred until the device is a push subscriber; device-data rules work everywhere.
