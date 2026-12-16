@@ -180,15 +180,35 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
 ## Optional handlers
 
-Optional but commonly needed. Add inside `didFinishLaunchingWithOptions` after `setInitialInfo`:
+Optional but commonly needed. Add inside `didFinishLaunchingWithOptions` after `setInitialInfo`.
+
+The open-handler sample depends on the SDK version. `action.url` and `action.urlOpenedBySdk` exist only in **SDK `1.2.0`+ (SPM)**; on **CocoaPods `1.1.0`** they don't compile (`no member 'url'`) — use the `1.1.0` variant, which reads `action.actionID`.
+
+SDK `1.2.0`+ (SPM):
 
 ```swift
 PushEngage.setNotificationOpenHandler { result in
     // result.notification.additionalData
-    // result.notificationAction.actionID
-    // navigate based on the actionID / deeplink
+    let action = result.notificationAction
+    // `url` is the tapped link; skip it if the SDK already opened it
+    guard let url = action.url, !action.urlOpenedBySdk else { return }
+    // navigate based on url
 }
+```
 
+CocoaPods `1.1.0`:
+
+```swift
+PushEngage.setNotificationOpenHandler { result in
+    // result.notification.additionalData
+    // Body tap: actionID is the deep link, else the launch URL (nil if the SDK already opened it).
+    // Button tap: actionID is the button's action id.
+    guard let link = result.notificationAction.actionID, !link.isEmpty else { return }
+    // navigate based on link
+}
+```
+
+```swift
 PushEngage.setNotificationWillShowInForegroundHandler { notification, completion in
     // Decide whether to display the notification while app is active.
     // IOS-BP-05: call completion within 25 seconds.
@@ -212,11 +232,26 @@ PushEngage.requestNotificationPermission { granted, error in
 
 | Key | Value | Purpose |
 |---|---|---|
-| `PushEngageInAppEnabled` | `YES` / `NO` | YES = open http URLs in in-app WKWebView; NO = open in Safari. |
-| `PushEngageAutoHandleDeeplinkURL` | `YES` / `NO` | YES = SDK opens deeplinks itself; NO = hand to your `setNotificationOpenHandler`. Default behavior is NO (IOS-BP-11). |
+| `PushEngageInAppEnabled` | Boolean `YES` / `NO` (not a String — a string value is ignored) | YES = open http URLs in in-app WKWebView; NO = open in Safari. |
+| `PushEngageAutoHandleDeeplinkURL` | Boolean `YES` / `NO` (not a String — a string value is ignored) | YES = SDK opens `http`/`https` links itself; other links still go to your handler. Sponsored notifications are unaffected (the SDK always opens their launch URL and skips the handler). NO = hand to your `setNotificationOpenHandler`. Default behavior is NO (IOS-BP-11). |
+| `BGTaskSchedulerPermittedIdentifiers` | array containing `com.pushengage.iam.refresh` | **Optional, IAM only (SDK ≥ 1.1.0).** Enables background refresh of in-app campaigns; must be paired with Background Modes → Background fetch (IOS-BP-15). Skip unless the customer wants it — see `in-app-messaging.md`. |
 
 Auto-edit posture: announce + edit (these are inert Info.plist additions, low risk).
 
 ---
 
-Next: if rich notifications (images, action buttons) are wanted → `nse-setup.md`. If custom expanded UI → `nce-setup.md`.
+## In-App Messaging hook (optional, SDK ≥ 1.1.0)
+
+If the customer's campaigns use `custom` buttons, register the single app-wide handler right after `setInitialInfo` (IOS-BP-16):
+
+```swift
+PushEngage.setIAMCustomActionHandler { actionId, parameters in
+    // parameters is [String: String]; route on parameters["action"] (the dashboard Action name), not actionId
+}
+```
+
+Nothing else in this file changes for IAM. Details, `triggerIAMEvent`, and verification: `in-app-messaging.md`.
+
+---
+
+Next: if rich notifications (images, action buttons) are wanted → `nse-setup.md`. If custom expanded UI → `nce-setup.md`. For in-app messages → `in-app-messaging.md`.

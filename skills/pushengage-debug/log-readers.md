@@ -18,7 +18,7 @@ PushEngage.enableLogging = true
 
 - Xcode console (when running attached) — most common.
 - Console.app on Mac (when running from device, not attached).
-- Note: the SDK logs via Swift `print` (attached-console only, format `<ClassName>: <message>`, e.g. `PEManager: …`). A single error path uses `os_log` with the **default** subsystem and a `[PushEngage]` prefix — there is no `com.pushengage` subsystem, so `log stream` predicates on subsystem match nothing; in Console.app search for `[PushEngage]` or SDK class names (`PEManager`, `SubscriberServiceManager`).
+- Note: debug/info lines go through Swift `print` (attached-console only). Each line is printed as a one-element array, e.g. `["PEManager: <message> : function name: - … : line no: - …"]`, so match on substrings, never on the whole line. Every error-level line goes to `os_log` instead, with the **default** subsystem, a `[PushEngage] <ClassName>:` prefix and the message marked `%{private}` — there is no `com.pushengage` subsystem, so `log stream` predicates on subsystem match nothing. In Console.app on an unattached device the message text can show as `<private>`; search for `[PushEngage]` or SDK class names (`PEManager`, `SubscriberServiceManager`) and rely on the class name.
 
 ## Key log markers to look for
 
@@ -28,11 +28,27 @@ The SDK has no dedicated APNs-token log line. Token receipt is observable indire
 
 ### "Subscriber registered"
 
-Look for the network log pair for the add-subscriber call: `Request URL : …subscriber/add` followed by `Response status code : 200` (the endpoint is `subscriber/add`, not `/subscribe`). A non-200 status, or an error line from `SubscriberServiceManager`, means the SDK saw the token but the server call failed. Common causes: wrong App ID (UUID), network failure, server-side rate limit.
+Look for the network log pair for the add-subscriber call: `Request URL : …subscriber/add` followed by `Response status code : Optional(200)` — the SDK prints the optional status code as-is, so grep for `Response status code` and read the value (the endpoint is `subscriber/add`, not `/subscribe`). A non-200 status, or an error line from `SubscriberServiceManager`, means the SDK saw the token but the server call failed. Common causes: wrong App ID (UUID), network failure, server-side rate limit.
 
-### "Notification received"
+### Notification arrival
 
-When a push arrives, the SDK logs receipt. If campaign appears "Delivered to APNs" on the dashboard but no "Notification received" log appears → device-side filter (Branch 1.3.1).
+The SDK has no "notification received" log line. In the app process it logs only the raw payload (`PushEngageUNUserNotificationCenter: [AnyHashable(...)...]`), and only when a notification arrives while the app is in the foreground; background deliveries log nothing in the app. So the absence of a log line is not evidence the push was filtered. To confirm delivery, send a test push with the app in the foreground and look for that payload line, or, if the app has a Notification Service Extension, check the campaign's delivery ("viewed") count on the dashboard; only if a foreground test push produces no payload line and no banner, go to device-side filtering (Branch 1.3.1).
+
+### In-app messaging (iOS, SDK ≥ 1.1.0)
+
+Info/debug lines print to stdout (Xcode console) with `enableLogging`; **errors go to `os_log`** regardless of the flag. The app-open sync failure is also printed to stdout (`App-open sync failed — falling back to existing data: …`), but later foreground syncs that fail are visible only in the error stream. Capture both when debugging IAM:
+
+```bash
+xcrun simctl launch --console-pty <udid> <bundle-id>
+xcrun simctl spawn <udid> log stream --level debug --predicate 'eventMessage CONTAINS "PushEngage"'
+```
+
+What to look for:
+- **Per-campaign evaluation lines** on app open / `triggerIAMEvent` — each skipped campaign is logged with its id and the reason (date window, frequency cap, audience, deferred subscriber state, malformed trigger). This is the primary "why didn't it show" oracle.
+- **Campaign store snapshot** once per session on app open (counts + per-campaign trigger / position / display count / actions / HTML) — confirms what synced.
+- `CoreData model not found in resource bundle — in-app messaging persistence is disabled` → KI-011.
+- A `BGTaskSchedulerPermittedIdentifiers` / `com.pushengage.iam.refresh` error line at launch → background refresh not opted in (KI-010, harmless).
+- Sync failures now include the HTTP status (error stream).
 
 ## What NOT to share
 
@@ -99,7 +115,7 @@ On first registration the SDK logs the raw token by itself under tag `PushEngage
 
 ### "Subscriber registered"
 
-The SDK logs subscribe **failures** explicitly (`Subscribe API failed with response code: …`, `Add subscriber failed`) and logs `Notification permission granted, calling add subscriber.` on the success path. With logging enabled, the HTTP traffic to `subscriber/add` is also logged by OkHttp under its own tag — include it in the filter: `adb logcat -s PushEngage:V okhttp.OkHttpClient:V`. If the FCM token line appears but the `subscriber/add` call fails or never fires:
+The SDK logs subscribe **failures** explicitly (`Subscribe API failed with response code: …`, `Add subscriber failed`) and on the success path logs `Permission granted, automatically calling subscribe` (after `requestNotificationPermission`) or `Notification permission granted, calling add subscriber.` (after `subscribe(activity, …)`). With logging enabled, the HTTP traffic to `subscriber/add` is also logged by OkHttp under its own tag — include it in the filter: `adb logcat -s PushEngage:V okhttp.OkHttpClient:V`. If the FCM token line appears but the `subscriber/add` call fails or never fires:
 
 - Wrong App ID UUID passed to `setAppId`.
 - Sender ID mismatch between Firebase Console and PushEngage dashboard (Branch 1.5.3).
@@ -112,6 +128,18 @@ When a push arrives, `PEFirebaseMessagingService.onMessageReceived` logs `From: 
 - OEM background restriction killed the FCM service (KI-A003 / Branch 7).
 - App force-stopped by user (Android won't deliver FCM to force-stopped apps).
 - Battery optimization / Doze mode.
+
+### In-app messaging (Android, SDK ≥ 1.0.0)
+
+All under tag `PushEngage` (lines are prefixed `PushEngage: `). Call `enableLogging(true)` **before** `Builder.build()` so IAM init is logged.
+
+- `IAM Database Summary` — dump of synced campaigns at IAM init (counts, per-campaign trigger / position / display count / actions / HTML). Absent → nothing synced yet, or logging enabled after `build()`.
+- `Found N eligible messages for: <event>` / `No messages found for trigger: <event>` — result of a `triggerIAMEvent` (or the app-open evaluation). `No messages found` with a campaign you expect → trigger name mismatch or the campaign isn't synced.
+- `Eligible message: <id>, priority: N` — a campaign passed date window, frequency and audience and was queued.
+- `Setting up auto-dismiss for N seconds` — the message was presented.
+- `IAM subscriber state applied: N segment(s)…` — subscriber-data audience rules are now evaluable (device is a push subscriber).
+- `No custom action handler set` — a `custom` button was tapped with no `setIAMCustomActionHandler` registered (ANDROID-BP-16).
+- WorkManager scheduling failure lines → periodic 6 h sync unavailable (host disabled WorkManager's default initializer); sync still runs on app open.
 
 ## What NOT to share (Android)
 
@@ -150,29 +178,16 @@ This toggles BOTH the Dart-side `DebugLogger` (which `print`s to `flutter logs` 
   - `flutter logs` from a terminal.
   - `flutter run`'s attached console (when running with the IDE or `flutter run --debug`).
   - IDE's Run/Debug console (VS Code, Android Studio, IntelliJ).
-- **iOS native logs:** Xcode console when running through Xcode, or `Console.app` for unattached device runs. Native iOS lines print as `<ClassName>: <message>` (e.g. `PEManager: …`); only the rare error-level `os_log` line carries a `[PushEngage]` prefix — same formats as the iOS section above.
+- **iOS native logs:** Xcode console when running through Xcode, or `Console.app` for unattached device runs. Native iOS lines print as `<ClassName>: <message>` (e.g. `PEManager: …`); error-level lines go to `os_log` with a `[PushEngage]` prefix — same formats as the iOS section above (printed lines are wrapped in `["…"]`).
 - **Android native logs:** `adb logcat -s PushEngage` (or Android Studio Logcat tab). Same Android-native filtering rules apply.
 
 ## Key Flutter log markers
 
-### Method-channel call markers — `PushEngage#<method>`
+### No method-channel call markers
 
-With logging on, every native invocation logs as a method-channel call. Useful for tracing which Dart calls reached native code.
+The plugin does not log method-channel calls: `PushEngage#setAppId`, `PushEngage#triggerIAMEvent` and the like are channel method names, not log lines, so their absence from the logs means nothing. With logging on, the Dart side prints only fixed `debugPrint` messages: `App Id set successfully` / `Failed to set AppId: …`, `Data from deeplink: …`, and `Failed to …` / `Unexpected error: …` lines for other calls.
 
-Grep patterns:
-```bash
-# In flutter run console
-grep 'PushEngage#'
-
-# Or in attached IDE console — search for "PushEngage#"
-```
-
-Expected sequences:
-- App launch: `PushEngage#setAppId` (Dart called native).
-- Permission request: `PushEngage#requestNotificationPermission`.
-- Deep link arrival: a method-channel call IN the OTHER direction — `onDeepLink` from native to Dart (visible in Dart-side log as `Data from deeplink: <map>`).
-
-If `PushEngage#setAppId` never appears in logs → `setAppId` was never called from Dart. Common cause: `setAppId` called from a widget's `initState` that never ran (e.g., the widget was never built because of an early return), or the app crashed before the call.
+If `App Id set successfully` never appears (and logging was enabled before the call) → `setAppId` was never called from Dart or never returned. Common cause: `setAppId` called from a widget's `initState` that never ran (e.g., the widget was never built because of an early return), or the app crashed before the call.
 
 ### "App Id set successfully"
 
@@ -187,6 +202,12 @@ Dart-side log emitted when the native side dispatches `onDeepLink` to Dart and t
 If the customer expects a deep link and this log does NOT appear after a notification tap → either:
 - `deepLinkStream.listen(...)` wasn't called yet (FLUTTER-BP-02 / KI-F003) — see diagnostic-tree Branch 3.4.
 - The notification payload didn't include a deep link field (`pe.dl` / `pe.u`). Compare against a working notification's `userInfo`.
+
+### In-app messaging (Flutter, plugin ≥ 1.1.0)
+
+- Dart side: the plugin logs nothing for `triggerIAMEvent`; log its result yourself. A `failure` result with `PlatformException(400, Event name is required)` means an empty event name.
+- Native side: the iOS / Android IAM lines above (evaluation reasons, `Eligible message`, `IAM Database Summary`). The plugin adds no IAM logging of its own.
+- `onIAMCustomAction` deliveries are not logged by the plugin; add a `debugPrint` inside the listener while debugging.
 
 ## What NOT to share (Flutter)
 
@@ -239,7 +260,7 @@ If no PushEngage native log activity ever appears after launch → `setAppId` wa
 
 ### "Subscriber registered"
 
-Use the native markers: on iOS the `subscriber/add` request/response network logs (`Request URL : …subscriber/add`, `Response status code : 200`); on Android the `Notification permission granted, calling add subscriber.` line plus the absence of `Subscribe API failed with response code: …`. RN doesn't add its own prefix to those — see the iOS and Android sections above.
+Use the native markers: on iOS the `subscriber/add` request/response network logs (`Request URL : …subscriber/add`, `Response status code : Optional(200)`); on Android the `Permission granted, automatically calling subscribe` or `Notification permission granted, calling add subscriber.` line plus the absence of `Subscribe API failed with response code: …`. RN doesn't add its own prefix to those — see the iOS and Android sections above.
 
 ### Deep link arrival
 
@@ -248,6 +269,12 @@ When `onValueChanged` fires:
 - JS-side `console.log` from inside the customer's callback prints (if they have logging there).
 
 If the JS callback never fires but a notification with a deep link DID arrive on the device → the issue is listener registration timing (KI-RN003 / Branch 3.5).
+
+### In-app messaging (React Native, plugin ≥ 1.1.0)
+
+- The RN module logs nothing for IAM. Use the native iOS / Android IAM lines above (evaluation reasons, `Eligible message`, `IAM Database Summary`).
+- A rejected `triggerIAMEvent` promise carries `.code` (`"400"` for an empty name) and `.message`; log them in the `catch`.
+- `TypeError: PushEngage.setIAMCustomActionHandlerEnabled is not a function` → KI-RN015; `PushEngage.triggerIAMEvent is not a function` → plugin `< 1.1.0` resolved.
 
 ## What NOT to share (React Native)
 

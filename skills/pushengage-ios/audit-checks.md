@@ -50,7 +50,7 @@ Don't read further than this. The audit is bounded.
 **Pattern:**
 - `swizzleInjection` not inside `init()` → flag.
 - `setNotificationOpenHandler` called before `setInitialInfo` in the same scope → flag.
-- `setAppId` after `setInitialInfo` → flag.
+- `setAppID` after `setInitialInfo` → flag.
 **Category:** Worth fixing.
 **Fix:** reorder.
 
@@ -91,10 +91,10 @@ Don't read further than this. The audit is bounded.
 
 ## Check IOS-AUDIT-08 — Version pin loose (XP-BP-06)
 
-**Read:** Podfile / Package.swift / `Package.resolved`.
-**Pattern:** `PushEngage` OR `PushEngageExtension` dep using `~>`, `^`, or no version specified. (From `1.0.0` both pods exist; the extension target's `PushEngageExtension` dep must be pinned exactly too.)
+**Read:** Podfile / Package.swift / `project.pbxproj` (`XCRemoteSwiftPackageReference` → `requirement`) / `Package.resolved`.
+**Pattern:** CocoaPods: `PushEngage` OR `PushEngageExtension` dep using `~>`, `^`, or no version (both pods must be pinned exactly). SPM: a `branch` / `revision` requirement, or a lower bound below `1.2.0`. **Not a finding:** SPM `upToNextMajorVersion` / `from: "1.2.0"` (the SDK's documented rule) or an exact `1.2.0`.
 **Category:** Worth fixing.
-**Fix:** pin exactly to the version in `version-matrix.md` (`1.0.0` for both pods).
+**Fix:** CocoaPods → pin both pods exactly to `1.1.0` (the last pod). SPM → Up to Next Major Version from `1.2.0`. See `version-matrix.md`.
 
 ## Check IOS-AUDIT-09 — `enableLogging = true` unconditional (XP-BP-07)
 
@@ -137,6 +137,37 @@ Don't read further than this. The audit is bounded.
 **Category:** Likely cause (compile error — e.g. `Type 'PushEngage' has no member 'didReceiveNotificationExtensionRequest'`).
 **Reference:** KI-006.
 **Fix:** apply the three migration steps — dependency `pod 'PushEngage'` → `pod 'PushEngageExtension'` (or SPM product), `import PushEngage` → `import PushEngageExtension`, and class prefix `PushEngage.` → `PushEngageExtension.` for the three NSE/NCE methods. See `nse-setup.md` / `nce-setup.md`.
+
+## Check IOS-AUDIT-16 — IAM background refresh half-configured (IOS-BP-15)
+
+**Read:** main app Info.plist.
+**Pattern:** `BGTaskSchedulerPermittedIdentifiers` contains `com.pushengage.iam.refresh` but `UIBackgroundModes` lacks `fetch` — OR the customer explicitly wants background campaign refresh and the identifier is missing.
+**Category:** Worth fixing (the SDK logs one line at launch and refreshes on app open only; nothing breaks).
+**Fix:** add the missing half — see `in-app-messaging.md` → "Optional: background campaign refresh". If the customer doesn't want background refresh, remove the identifier instead.
+**Also check when the identifier is declared:** `setInitialInfo` must run synchronously inside `application(_:didFinishLaunchingWithOptions:)` (IOS-BP-14). A deferred call (async dispatch, SceneDelegate, first screen) combined with the opt-in registers the background-task handler after launch, which Apple does not support. Flag it as Worth fixing — Likely cause if the customer reports a launch crash — and fix the call site or remove the identifier.
+
+## Check IOS-AUDIT-17 — Multiple / misplaced `setIAMCustomActionHandler` registrations (IOS-BP-16)
+
+**Read:** all `.swift` / `.m` files referencing `setIAMCustomActionHandler`.
+**Pattern:** more than one call site, OR a call site outside the AppDelegate (e.g. a view controller's `viewDidLoad`).
+**Category:** Worth fixing (single slot — the last registration wins; other screens' custom buttons silently stop reaching the app).
+**Fix:** keep one registration in `didFinishLaunchingWithOptions` after `setInitialInfo`; route on `parameters["action"]` from there (not `actionId`). Quote `in-app-messaging.md`.
+
+## Check IOS-AUDIT-18 — Deployment target below iOS 15.0 with SDK `1.1.0`+ (IOS-BP-17)
+
+**Read:** `Podfile` (`platform :ios, 'X.Y'`), `Package.swift` (`platforms`), `project.pbxproj` (`IPHONEOS_DEPLOYMENT_TARGET`) for the app and NSE/NCE targets.
+**Pattern:** any PushEngage-linking target with a deployment target `< 15.0` while `PushEngage` / `PushEngageExtension` is pinned to `1.1.0`+ (CocoaPods `1.1.0`, or SPM `1.2.0`+).
+**Category:** Likely cause (`pod install` fails with "`PushEngage (1.1.0)` … does not support `iOS <target>`"; SPM resolution error).
+**Reference:** KI-009.
+**Fix:** raise the target(s) to 15.0, or — only if iOS 12–14 support is non-negotiable — pin both pods to `1.0.0` and tell the customer IAM is unavailable there.
+
+## Check IOS-AUDIT-19 — PushEngage linked through both CocoaPods and SPM, or a CocoaPods pin above `1.1.0`
+
+**Read:** `Podfile`, `Podfile.lock`, `project.pbxproj` (`XCRemoteSwiftPackageReference` for `pushengage-ios-sdk`, `XCSwiftPackageProductDependency` per target), `Package.resolved`.
+**Pattern:** (a) `pod 'PushEngage'` or `pod 'PushEngageExtension'` in any Podfile target AND the `pushengage-ios-sdk` package referenced by any target — including the split "app on SPM, extension on pods" case; or (b) `pod 'PushEngage'` / `pod 'PushEngageExtension'` pinned to `1.2.0` or higher.
+**Category:** Likely cause — (a) duplicate-symbol / module / ambiguous-type build errors; (b) `pod install` fails: no spec satisfies the requirement, because CocoaPods stops at `1.1.0`.
+**Reference:** KI-012, KI-013.
+**Fix:** (a) pick one channel for every target and remove PushEngage from the other completely (`install.md` → Migrating from CocoaPods to SPM). (b) either pin the pods to `1.1.0`, or migrate to SPM for `1.2.0`. In a Flutter or React Native app, remove the Swift package — the plugin supplies the SDK through CocoaPods.
 
 ---
 

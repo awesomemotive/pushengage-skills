@@ -11,27 +11,30 @@ Auto-create posture: **instruct user via Xcode UI** (Xcode `.pbxproj` files are 
 3. Product Name: `PushEngageNotificationServiceExtension` (or `NotificationService`).
 4. Click **Finish**.
 5. When Xcode asks **"Activate <name> scheme?"** → **Cancel** (keeps main app as active scheme for debugging).
+6. Select the NSE target → **General → Minimum Deployments** → **iOS 15.0** or higher (the SDK's minimum; Xcode may default the new target to something else — KI-009).
 
 Ask the customer: "Confirm the new target appears under your project in the Project Navigator."
 
 ## Step 2 — Add the SDK dependency to the NSE target
 
-### SPM
+Use the **same** package manager the app target uses (`install.md` decision rule). Never put the NSE on CocoaPods while the app is on SPM, or the reverse (KI-012).
+
+### SPM (SDK `1.2.0`+)
 
 1. Xcode → project → NSE target → **General → Frameworks and Libraries**.
-2. Click **+** → choose **`PushEngageExtension`** (NOT `PushEngage`) from the existing SPM package.
+2. Click **+** → choose **`PushEngageExtension`** (NOT `PushEngage`) from the existing `pushengage-ios-sdk` package (Up to Next Major from `1.2.0`).
 
-### CocoaPods
+### CocoaPods (existing CocoaPods apps, frozen at `1.1.0`)
 
 Auto-edit the Podfile — wrap the new NSE target inside the main target block. The app target gets `pod 'PushEngage'`; the NSE target gets `pod 'PushEngageExtension'` (the extension-safe pod). They are different pods now:
 
 ```ruby
 target 'YourMainTarget' do
   use_frameworks!
-  pod 'PushEngage', '1.0.0'
+  pod 'PushEngage', '1.1.0'
 
   target 'PushEngageNotificationServiceExtension' do
-    pod 'PushEngageExtension', '1.0.0'
+    pod 'PushEngageExtension', '1.1.0'
   end
 end
 ```
@@ -124,7 +127,10 @@ The string value must be identical in both. Audit catches mismatches (IOS-BP-10)
 ## Step 5 — Build and verify
 
 ```bash
+# CocoaPods (or any project with a workspace):
 xcodebuild -workspace YourApp.xcworkspace -scheme YourApp -configuration Debug build | tail -40
+# SPM only, no workspace:
+xcodebuild -project YourApp.xcodeproj -scheme YourApp -configuration Debug build | tail -40
 ```
 
 Expected: succeeds. If the build fails with `no member 'didReceiveNotificationExtensionRequest'` (or similar), the NSE target is still on the old `PushEngage` pod/import/prefix — re-check Steps 2 and 3 (it must use `PushEngageExtension`). If `APPLICATION_EXTENSION_API_ONLY`-related errors still appear (rare with the `1.0.0` split), the fallback post-install hook in IOS-BP-12 / `install.md` applies.
