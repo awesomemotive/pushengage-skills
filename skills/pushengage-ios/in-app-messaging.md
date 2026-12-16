@@ -31,7 +31,7 @@ Only recommend this if the customer wants campaigns created while the app is clo
 
 ## API
 
-Two methods and one typealias. Everything else IAM-related in the module (`IAMController`, `IAMPosition`, …) is `internal` — never reference it.
+Two methods and one typealias: `triggerIAMEvent`, `setIAMCustomActionHandler`, `PEIAMCustomActionHandler`. SDK `1.2.0`+ adds `setIAMInsetsProvider` with the public `PEIAMInsetsProvider`, `PEIAMMessageInfo` and `PEIAMPosition` types (below). Everything else IAM-related in the module (`IAMController`, `IAMPosition` — not to be confused with the public `PEIAMPosition`, …) is `internal` — never reference it.
 
 ### `triggerIAMEvent` — report a custom trigger event
 

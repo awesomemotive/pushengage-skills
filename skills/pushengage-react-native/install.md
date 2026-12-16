@@ -88,7 +88,7 @@ dependencies {
 
 ### Step 2d — `android/app/src/main/AndroidManifest.xml`
 
-Declare two permissions above the `<application>` element:
+Declare two permissions above the `<application>` element and, for deep links, give the RN host activity `launchMode="singleTask"` plus a VIEW intent-filter for the app's deep-link scheme/host:
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -99,13 +99,31 @@ Declare two permissions above the `<application>` element:
     <application
         android:name=".MainApplication"
         ...>
-        ...
+        <activity
+            android:name=".MainActivity"
+            android:launchMode="singleTask"
+            android:exported="true"
+            ...>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="<your-scheme>"
+                    android:host="<your-host>"/>
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
 ```
 
 - `INTERNET` — required for the SDK's HTTP calls (typically already present in greenfield RN templates).
 - `POST_NOTIFICATIONS` — declare explicitly for Android 13+. The transitive native SDK already declares it in its library manifest and manifest merger propagates it, so this entry is belt-and-braces (documents intent; protects against `tools:node="remove"` / merger edge cases), not load-bearing. **The SDK's example app omits it — add it anyway.** (RN-AUDIT-05 / KI-RN004.)
+- VIEW intent-filter + `singleTask` — required for `onValueChanged` on Android. The native SDK opens a notification's link with a plain `ACTION_VIEW` intent; it reaches the RN activity only if that activity's intent-filter matches the link, and the plugin emits `onValueChanged` only from `onNewIntent` (which `singleTask` routes to the running activity). Replace `<your-scheme>` / `<your-host>` with the scheme/host of the deep links the campaigns send (add `android:pathPrefix` if needed; the example app uses `app://www.pushengage.com/trigger`). Skip if the app uses no deep links. The fresh RN template already has `singleTask` and the MAIN/LAUNCHER filter — add only the VIEW filter.
 
 ### Step 2e — `android/app/google-services.json`
 
@@ -181,7 +199,7 @@ end
 
 The RN plugin pins `pod 'PushEngage', '1.1.0'` as a transitive dependency. Redeclaring it in the main `target '<YourAppName>' do` block risks pulling a different version and breaks symbol resolution. (RN-BP-06 / RN-AUDIT-10.)
 
-NSE and NCE target blocks DO need an explicit `pod 'PushEngageExtension', '1.1.0'` line — those targets don't go through RN's plugin resolution, and they link the extension-safe pod, not the app-side `PushEngage` pod.
+NSE and NCE target blocks DO need an explicit `pod 'PushEngageExtension', '1.1.0'` line — those targets don't go through RN's plugin resolution, and they link the extension-safe pod, not the app-side `PushEngage` pod. The pin must equal the `PushEngage` version the installed plugin resolves (`PushEngage` pins `PushEngageExtension` to its own version exactly): `1.1.0` for plugin `1.1.0`, `1.0.0` for plugin `1.0.x`.
 
 ### Step 3d — `ios/<YourAppName>/Info.plist`
 
@@ -198,16 +216,16 @@ Required keys (most are added automatically by Xcode when enabling capabilities)
 <string>group.<your-app-bundle>.pushengage</string>
 
 <key>PushEngageAutoHandleDeeplinkURL</key>
-<string>NO</string>
+<false/>
 
 <key>PushEngageInAppEnabled</key>
-<string>NO</string>
+<false/>
 ```
 
 - `UIBackgroundModes` — required for silent/data pushes and rich-media downloads.
 - `PushEngage_App_Group_Key` — must match the App Group ID enabled on both the main target AND the NSE target. Same value in BOTH `Info.plist` files. Mismatch breaks rich-push analytics (RN-AUDIT-09 / KI-RN007).
-- `PushEngageAutoHandleDeeplinkURL` — `"NO"` (default).
-- `PushEngageInAppEnabled` — `"NO"` (default).
+- `PushEngageAutoHandleDeeplinkURL` — `<false/>` (default when absent). Must be a Boolean (`<true/>` / `<false/>`); the SDK reads it `as? Bool`, so a `<string>` value is ignored and treated as `false`.
+- `PushEngageInAppEnabled` — `<false/>` (default when absent); Boolean only, same as above. Not an In-App Messaging switch: it only chooses whether an http(s) notification URL the SDK opens itself (auto-handle on, or a sponsored notification) loads in an in-app WKWebView (`<true/>`) or Safari (`<false/>`).
 
 ## Step 4 — Pin recap
 

@@ -89,7 +89,10 @@ Replace `"my_app_rich_content"` with the customer's actual category identifier f
 ## Step 5 — Build and verify
 
 ```bash
+# CocoaPods (or any project with a workspace):
 xcodebuild -workspace YourApp.xcworkspace -scheme YourApp -configuration Debug build | tail -40
+# SPM only, no workspace:
+xcodebuild -project YourApp.xcodeproj -scheme YourApp -configuration Debug build | tail -40
 ```
 
 Expected: succeeds.

@@ -177,7 +177,7 @@ Plugin `1.1.0` configures the native SDK as soon as it is registered, so **the P
 
 ### Manual (non-swizzling) mode
 
-Use only if a hard constraint forces it (e.g., another iOS SDK already swizzles `UIApplicationDelegate`). Defer to `../pushengage-ios/init-code.md` for the verbatim four-forward template (didRegisterForRemoteNotificationsWithDeviceToken, didReceiveRemoteNotification, willPresent, didReceive). Same four forwards apply — wrap them in `FlutterAppDelegate` subclass overrides and call the iOS-native PushEngage helpers explicitly.
+Use only if a hard constraint forces it (e.g., another iOS SDK already swizzles `UIApplicationDelegate`). Defer to `../pushengage-ios/init-code.md` for the verbatim four-forward template (didRegisterForRemoteNotificationsWithDeviceToken, didReceiveRemoteNotification, willPresent, didReceive). Same four forwards apply — wrap them in `FlutterAppDelegate` subclass overrides and call the iOS-native PushEngage helpers explicitly. Copy **only** the four forwarding calls: don't copy that template's `PushEngage.setAppID` / `setInitialInfo` lines (Dart `setAppId` and the plugin do this) or its `setNotificationOpenHandler` / `setIAMCustomActionHandler` blocks — the plugin installs both handlers, and a host call replaces them so `deepLinkStream` / `onIAMCustomAction` go silent.
 
 ## 3. Android — no `Application` subclass needed
 

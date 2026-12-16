@@ -44,8 +44,8 @@ class PEApplication : Application() {
             .setAppId("APP_ID_FROM_DASHBOARD")
             .build()
 
-        // ANDROID-BP-04: provide a real drawable. SDK silently falls back
-        // to a bell icon if the drawable doesn't resolve.
+        // ANDROID-BP-04: this drawable must exist in res/drawable*/. If it
+        // doesn't resolve, notifications are not shown.
         PushEngage.setSmallIconResource("ic_pushengage_notification")
 
         if (BuildConfig.DEBUG) {
@@ -77,8 +77,8 @@ public class PEApplication extends Application {
                 .setAppId("APP_ID_FROM_DASHBOARD")
                 .build();
 
-        // ANDROID-BP-04: provide a real drawable. SDK silently falls back
-        // to a bell icon if the drawable doesn't resolve.
+        // ANDROID-BP-04: this drawable must exist in res/drawable*/. If it
+        // doesn't resolve, notifications are not shown.
         PushEngage.setSmallIconResource("ic_pushengage_notification");
 
         if (BuildConfig.DEBUG) {
@@ -112,14 +112,14 @@ If the customer's existing Application class is named differently (e.g. `MyAppli
 
 ## Small-icon best practice (ANDROID-BP-04)
 
-`setSmallIconResource(String)` takes a drawable resource **name**, NOT a resource ID. Make sure a drawable with that name exists in `res/drawable*/`; if it doesn't resolve, the SDK falls back to its bundled default bell icon (`ic_stat_notification_default`) instead (ANDROID-AUDIT-03).
+`setSmallIconResource(String)` takes a drawable resource **name**, NOT a resource ID. A drawable with that name MUST exist in `res/drawable*/`; if it doesn't resolve, the SDK calls `setSmallIcon(0)` and Android rejects the notification ("Invalid notification (no valid small icon)"), so it is never shown (ANDROID-AUDIT-03). The SDK's bundled bell (`ic_stat_notification_default`) is used only when `setSmallIconResource` is never called.
 
 What to do at this step:
 
 1. Tell the customer the SDK needs a notification icon.
 2. Ask: "Do you have a notification icon ready (transparent background, white-on-transparent, monochrome PNG or vector)?"
 3. If yes — capture the drawable name and use it in `setSmallIconResource("<name>")`.
-4. If no — leave the call referencing `ic_pushengage_notification` as a placeholder and **tell the customer they must add the drawable before shipping**. Provide format requirements:
+4. If no — either **leave out the `setSmallIconResource` call** (the SDK then uses its bundled bell `ic_stat_notification_default`), or keep `setSmallIconResource("ic_pushengage_notification")` only once the customer has added a real drawable with that name. Never leave the call pointing at a drawable that doesn't exist — notifications won't show. Format requirements for the drawable:
    - Transparent background.
    - White-on-transparent (Android tints it per channel/system).
    - Monochrome (no colors render).

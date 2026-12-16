@@ -33,7 +33,7 @@ IAM needs only the **App ID** (`setAppID` / `setAppId`). Campaigns sync and disp
 ## How it works
 
 1. The customer creates and publishes a campaign on the dashboard: content (HTML), position, trigger, audience, frequency, date window, priority, action buttons.
-2. The SDK syncs campaigns on SDK init and then roughly every 6 hours (iOS can additionally opt in to background refresh). Sync is gated on the site having IAM enabled; if IAM is disabled for the site, the SDK purges local campaigns and shows nothing.
+2. The SDK syncs campaigns on SDK init and then roughly every 6 hours (iOS can additionally opt in to background refresh). Sync is gated on the site having IAM enabled; if IAM is disabled for the site, the SDK shows nothing. iOS also purges its local campaigns; Android keeps them and shows them again as soon as the site is re-enabled.
 3. When the trigger fires and the campaign is eligible (date window, frequency cap, audience), the SDK shows it — one message at a time — and reports impressions and button clicks.
 
 ### Dashboard prerequisites
@@ -65,8 +65,8 @@ Exactly two kinds:
 
 Rules that hold everywhere (XP-BP-08):
 
-- The event name must equal the dashboard trigger event **exactly, including case**.
-- A blank name is rejected with code `400` / `Event name is required` — never silently ignored.
+- Pass the event name **exactly as the dashboard trigger event, including case**. iOS matches case-sensitively; Android matches ignoring ASCII case, so code that works on Android can still miss on iOS.
+- An empty name is rejected with `Event name is required` (code `400` on Android, Flutter and React Native; a `PEError` on native iOS). A whitespace-only name is not rejected and silently matches nothing.
 - **Success means the event was accepted, not that a message was shown.** Matching and display are asynchronous.
 - Parameter values are **stringified before matching**. The condition's *type* on the dashboard (`string`, `number`, `version`, `boolean`) decides how the text is compared: give numeric comparisons a `number` condition (then `120`, `"120"` and `120.0` are equal and `greater than` orders numerically). A `string` condition compares text as-is; `contains` is text-only.
 - A campaign with no trigger conditions matches every occurrence of its event. Extra parameters the campaign doesn't name are ignored. A condition naming a parameter the app didn't send is "missing": positive operators (`equals`, `greater than`, `contains`, `in`) fail; negative ones (`not equals`, `not in`) pass.
@@ -150,13 +150,13 @@ Work down in order; each rejection is logged with the campaign id when SDK loggi
 
 1. **SDK version has IAM?** See the availability table. Wrapper apps: check the *transitive* native versions too.
 2. **Has the campaign synced?** Sync happens on init and ~every 6 h. Force-quit and relaunch after creating a campaign.
-3. **Is IAM enabled for the site and the campaign published/active?** Disabled site → local campaigns purged.
+3. **Is IAM enabled for the site and the campaign published/active?** Disabled site → nothing shows (iOS purges local campaigns; Android keeps them for when the site is re-enabled).
 4. **Does the trigger event name match character-for-character?** App-open campaigns: they fire once per process — relaunch, don't just foreground.
 5. **Inside the date window?**
 6. **Frequency cap reached?** A One-time campaign that already showed never shows again on that device.
 7. **Audience rules match?** Device rules always evaluate; subscriber-data rules are skipped until the subscriber record has been fetched (needs a push subscription).
 8. **Another message already on screen?** Only one at a time.
 9. **Button does nothing?** Check the action type spelling (`open_url`, `request_notification_permission`, `dismiss`, `custom`) and, for `open_url`, that the URL is http(s).
-10. **Custom action never reaches the app?** Handler/listener registered (and, on iOS, not overwritten by a later `setIAMCustomActionHandler` call)? Handler switching on `actionId` instead of `parameters["action"]`? (`actionId` is an internal key like `t04B05`, not the Action name.)
+10. **Custom action never reaches the app?** Handler/listener registered (and not overwritten by a later `setIAMCustomActionHandler` call — iOS and Android each keep a single handler, which matters for Flutter and React Native too)? Handler switching on `actionId` instead of `parameters["action"]`? (`actionId` is an internal key like `t04B05`, not the Action name.)
 
 With logging enabled the SDK also dumps a snapshot of the on-device campaign store (counts, per-campaign trigger / position / display count / actions / HTML) — Android on IAM init, iOS once per session on app open. See `../pushengage-debug/log-readers.md` → In-App Messaging and `../pushengage-debug/diagnostic-tree.md` → Branch 8.

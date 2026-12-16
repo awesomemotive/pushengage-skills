@@ -32,7 +32,7 @@ Android-specific rules. Cite by rule ID in audit findings and debugging output. 
 
 **Rule:** When calling `PushEngage.setSmallIconResource("ic_xxx")`, a drawable named `ic_xxx` MUST exist in `res/drawable*/` (any density bucket). The icon should be a transparent white-on-transparent PNG or vector (mono-tone, Android system requirement).
 
-**Why:** The SDK silently falls back to a generic bell icon if the named drawable doesn't resolve. No exception, no log. The customer wonders why their custom icon isn't showing up — and there's no error trail.
+**Why:** If the named drawable doesn't resolve, the SDK retries the same name, then calls `setSmallIcon(0)`. Android rejects the notification ("Invalid notification (no valid small icon)") and it is never shown — the customer sees pushes "not arriving". The bundled bell (`ic_stat_notification_default`) is used only when `setSmallIconResource` was never called. If the customer has no icon yet, leave the call out rather than point it at a missing drawable.
 
 **How to apply:** Audit check (ANDROID-AUDIT-03) — for every call to `setSmallIconResource("X")`, verify `res/drawable*/X.{xml,png,webp}` exists. If not, flag with this rule ID. Mention the format requirement (white-on-transparent monochrome) when proposing the fix; don't silently invent a drawable.
 
@@ -143,11 +143,11 @@ No automatic audit; surface as a "worth fixing" nudge during integration review.
 
 ## ANDROID-BP-17 — Use only the public IAM surface; no lifecycle or permission forwarding
 
-**Rule:** The public IAM API is exactly `triggerIAMEvent` (3 overloads), `setIAMCustomActionHandler`, and the `com.pushengage.pushengage.iam.action.IAMCustomActionHandler` interface. Don't reference `IAMConfigurationManager`, `IAMController`, `IAMControllerFactory`, or anything else under `com.pushengage.pushengage.iam.*`; don't forward `onRequestPermissionsResult`, `onActivityResumed`, or configuration changes to the SDK for IAM.
+**Rule:** The public IAM API is exactly `triggerIAMEvent` (3 overloads), `setIAMCustomActionHandler`, the `com.pushengage.pushengage.iam.action.IAMCustomActionHandler` interface, and (1.1.0+) `setIAMInsetsProvider` with `com.pushengage.pushengage.iam.PEIAMInsetsProvider`, `PEIAMMessageInfo`, `PEIAMPosition`, `PEIAMInsets`. Don't reference `IAMConfigurationManager`, `IAMController`, `IAMControllerFactory`, or anything else under `com.pushengage.pushengage.iam.*`; don't forward `onRequestPermissionsResult`, `onActivityResumed`, or configuration changes to the SDK for IAM.
 
 **Why:** Everything else in the `iam` package is `internal` or `@RestrictTo(LIBRARY…)` — lint flags it, and it can change without notice. `IAMConfigurationManager` is public only for the Flutter/React Native bridges. The SDK registers its own `ActivityLifecycleCallbacks`, re-attaches on rotation without re-counting the impression, and receives the `request_notification_permission` result through its own fragment / helper activity.
 
-**How to apply:** Audit check ANDROID-AUDIT-14 — any import of `com.pushengage.pushengage.iam.` other than `.action.IAMCustomActionHandler`, or an `onRequestPermissionsResult` override that forwards to PushEngage, is Worth fixing (remove it).
+**How to apply:** Audit check ANDROID-AUDIT-14 — any import of `com.pushengage.pushengage.iam.` other than `.action.IAMCustomActionHandler`, `.PEIAMInsetsProvider`, `.PEIAMMessageInfo`, `.PEIAMPosition`, `.PEIAMInsets`, or an `onRequestPermissionsResult` override that forwards to PushEngage, is Worth fixing (remove it).
 
 ## ANDROID-BP-18 — `IAMCustomActionHandler` is a plain interface: Kotlin needs `object :`, Java may use a lambda
 

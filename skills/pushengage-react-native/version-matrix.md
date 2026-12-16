@@ -15,9 +15,11 @@ Single source of truth for RN-SDK-version-pinned data. Other files in this spoke
 | iOS pod (transitive via the plugin) | `PushEngage` | `1.1.0` (pinned exactly) |
 | Android library (transitive via the plugin) | `com.github.awesomemotive:pushengage-android-sdk` | `1.0.0` — the plugin's own pin. Native Android `1.0.1` and `1.1.0` exist, but plugin `1.1.0` still resolves `1.0.0`; don't override it in the app's Gradle files. See KI-A010..KI-A013. |
 
-> NOTE: on iOS the plugin's transitive `PushEngage 1.1.0` is the app-side pod; extension targets (NSE/NCE) link the separate extension-safe `PushEngageExtension 1.1.0` pod (see `install.md` / `nse-setup.md`). The transitive pin is build-authoritative — it's what `pod install` resolves.
+> NOTE: on iOS the plugin's transitive `PushEngage 1.1.0` is the app-side pod; extension targets (NSE/NCE) link the separate extension-safe `PushEngageExtension 1.1.0` pod (see `install.md` / `nse-setup.md`). `PushEngage` pins `PushEngageExtension` to its own version exactly, so the extension pin must equal the plugin's transitive `PushEngage` version (`1.0.0` on plugin `1.0.x`). The transitive pin is build-authoritative — it's what `pod install` resolves.
 >
 > Native iOS `1.2.0` (2026-12-06) is Swift Package Manager only and is **not** used by this plugin: the plugin's podspec pins `s.dependency 'PushEngage', '1.1.0'` (the last pod, iOS 15.0), and RN's `min_ios_version_supported` (15.1 on RN 0.78) already clears that floor. Never add the `pushengage-ios-sdk` Swift package to an RN app as well — two copies of the modules cause duplicate-symbol / module errors (KI-012).
+>
+> Because plugin `1.1.0` resolves the iOS `1.1.0` pod, the iOS fixes in native `1.2.0` are **not** in RN apps, and adding the Swift package is not a way to get them (KI-012). Still present on plugin `1.1.0` (`../pushengage-debug/known-issues.md`): KI-014 (launch crash `"IAMMessage" is not a subclass of NSManagedObject` in apps linking PassKit / GameKit / FinanceKitUI / ProximityReader once an in-app campaign syncs — no workaround on plugin `1.1.0`; contact PushEngage support), KI-015 (non-text additional data drops the notification's image/buttons/data — send only string values), KI-016 (empty deep link doesn't fall back to the launch URL — leave the deep link unset rather than empty), KI-017 (`logout(["profile_id"])` can skip clearing the profile ID — no workaround). The fix arrives with a plugin release that moves to iOS `1.2.0`.
 
 ## React Native compatibility split
 
@@ -113,7 +115,7 @@ All members are properties on the default-exported `PushEngage` object. Async me
 
 | Method | Signature | Notes |
 |---|---|---|
-| `getInitialNotification` | `() => Promise<InitialNotification \| null>` | iOS: returns the cold-boot tap once, then `null` — the ONLY way to recover a force-quit launch tap (routed exclusively here, never replayed through `onValueChanged`). Android: always `null` (cold-boot deep links arrive through the host activity intent filter). Pair with `onValueChanged` (RN-BP-13). |
+| `getInitialNotification` | `() => Promise<InitialNotification \| null>` | iOS: returns the cold-boot tap once, then `null` — the ONLY way to recover a force-quit launch tap (routed exclusively here, never replayed through `onValueChanged`). Android: always `null` — the plugin doesn't deliver a launching tap; the link is the host activity's launch `ACTION_VIEW` intent (needs the intent-filter in `install.md` Step 2d), readable with RN's `Linking.getInitialURL()` (URL only, no `data`). Pair with `onValueChanged` (RN-BP-13). |
 
 ### Firebase config (Android)
 
@@ -125,7 +127,7 @@ All members are properties on the default-exported `PushEngage` object. Async me
 
 | Member | Signature | Notes |
 |---|---|---|
-| `onValueChanged` | `EventEmitter<{ deepLink: string; data: { [k: string]: string } }>` | Turbo Module event emitter. Subscribe via `PushEngage.onValueChanged(callback)` — returns `EventSubscription`. **Call `.remove()` from `useEffect` cleanup** (RN-BP-08). |
+| `onValueChanged` | `EventEmitter<{ deepLink: string; data?: { [k: string]: string } }>` | Turbo Module event emitter. Subscribe via `PushEngage.onValueChanged(callback)` — returns `EventSubscription`. **Call `.remove()` from `useEffect` cleanup** (RN-BP-08). The declared type marks `data` required, but it can be absent/`null` at runtime (Android adds it only when the intent extras hold it; iOS passes an optional) — use `data?.key`. **Android:** emitted only from `onNewIntent` for an `ACTION_VIEW` intent, so it never fires without the intent-filter + `singleTask` in `install.md` Step 2d. |
 | `onFcmConfigError` | `EventEmitter<{ code: number; message: string }>` | Android-only FCM config error stream (codes `5001` sender-id mismatch / `5002` project-id mismatch / `5003` local-config invalid). Auto-enabled on module load; subscribe via `PushEngage.onFcmConfigError(cb)`, remove via `subscription.remove()`. Never fires on iOS. |
 
 ## Helper classes defined internally but NOT re-exported
@@ -145,7 +147,7 @@ New in 1.0.0. Importable from `@pushengage/pushengage-react-native`.
 | Type | Definition |
 |---|---|
 | `Environment` | `type Environment = 'STAGING' \| 'PRODUCTION'` (the `setEnvironment` argument type) |
-| `InitialNotification` | `interface { deepLink: string; data: { [k: string]: string } }` |
+| `InitialNotification` | `interface { deepLink: string; data: { [k: string]: string } }` — `data` can still be `null` at runtime (iOS passes an optional); read it with `?.`. |
 | `FcmConfigError` | `interface { code: number; message: string }` |
 | `IdentifyFields` | `interface` with 12 optional keys `first_name, last_name, email, phone, gender, dob, language, profile_id, country, city, state, zip`, each `string \| number \| boolean` |
 | `TrackEventPayload` | `interface { eventName: string; data?: {...}; profileId?: string; provider?: string; eventType?: string }` |

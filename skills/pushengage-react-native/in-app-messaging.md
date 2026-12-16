@@ -108,6 +108,7 @@ If nothing appears → run `audit-checks.md` (RN-AUDIT-19/20), then `../pushenga
 - **Success ≠ shown.** A resolved promise means the event was accepted; display depends on sync, trigger match, date window, cap and audience.
 - **App-open fires once per process**, on both platforms.
 - **Subscriber-data audience rules** need a push subscription; device-data rules work everywhere.
+- **iOS 1.1.0 known issues still apply.** Plugin `1.1.0` resolves the iOS `1.1.0` pod, so the iOS `1.2.0` fixes are not in RN apps, and adding the Swift package doesn't bring them (KI-012). Apps that link PassKit / GameKit / FinanceKitUI / ProximityReader crash on launch with `"IAMMessage" is not a subclass of NSManagedObject` once an in-app campaign syncs (KI-014) — no workaround on plugin `1.1.0`; contact PushEngage support. KI-015..KI-017 also apply (`../pushengage-debug/known-issues.md`, `version-matrix.md`). The fix arrives with a plugin release that moves to iOS `1.2.0`.
 
 ## Edit posture
 

@@ -19,7 +19,7 @@ Compose vs Views: no separate path. The message is a `FrameLayout` + `WebView` a
 
 ## API
 
-Three public methods (one with overloads) and one interface. Everything else under `com.pushengage.pushengage.iam.*` is internal or `@RestrictTo` — never reference it (ANDROID-BP-17).
+Three public methods (one with overloads) and one interface, plus (1.1.0+) `setIAMInsetsProvider` and its types `PEIAMInsetsProvider`, `PEIAMMessageInfo`, `PEIAMPosition`, `PEIAMInsets` in `com.pushengage.pushengage.iam`. Everything else under `com.pushengage.pushengage.iam.*` is internal or `@RestrictTo` — never reference it (ANDROID-BP-17).
 
 ### `triggerIAMEvent` — report a custom trigger event
 
@@ -141,10 +141,16 @@ Only add the handler block if the customer's campaigns use (or will use) `custom
 Optional. Register once in `Application.onCreate()`:
 
 ```java
+import com.pushengage.pushengage.PushEngage;
+import com.pushengage.pushengage.iam.PEIAMInsets;
+
 PushEngage.setIAMInsetsProvider(message -> new PEIAMInsets(0, 64));   // top, bottom in dp
 ```
 
 ```kotlin
+import com.pushengage.pushengage.PushEngage
+import com.pushengage.pushengage.iam.PEIAMInsets
+
 PushEngage.setIAMInsetsProvider { _ -> PEIAMInsets(0, 64) }   // fun interface: a Kotlin lambda works
 ```
 

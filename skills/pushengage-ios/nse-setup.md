@@ -127,7 +127,10 @@ The string value must be identical in both. Audit catches mismatches (IOS-BP-10)
 ## Step 5 — Build and verify
 
 ```bash
+# CocoaPods (or any project with a workspace):
 xcodebuild -workspace YourApp.xcworkspace -scheme YourApp -configuration Debug build | tail -40
+# SPM only, no workspace:
+xcodebuild -project YourApp.xcodeproj -scheme YourApp -configuration Debug build | tail -40
 ```
 
 Expected: succeeds. If the build fails with `no member 'didReceiveNotificationExtensionRequest'` (or similar), the NSE target is still on the old `PushEngage` pod/import/prefix — re-check Steps 2 and 3 (it must use `PushEngageExtension`). If `APPLICATION_EXTENSION_API_ONLY`-related errors still appear (rare with the `1.0.0` split), the fallback post-install hook in IOS-BP-12 / `install.md` applies.

@@ -4,14 +4,14 @@ Install the Flutter plugin and configure native Android + iOS prerequisites. **A
 
 ## Step 1 — `pubspec.yaml`
 
-**Check two floors before adding `^1.1.0`** — plugin `1.1.0` raised both:
+**Check two floors before adding `^1.1.0`:**
 
 | Floor | How to check | If not met |
 |---|---|---|
-| Flutter SDK `>=3.22.2` (was `>=3.3.0`) | `flutter --version`; also any `.fvmrc` / `environment.flutter` pin in `pubspec.yaml` | `flutter pub get` fails version solving (KI-F015 / FLUTTER-AUDIT-16). Upgrading Flutter is the customer's decision — ask; don't upgrade it yourself. |
+| Flutter SDK `>=3.22.2` (Dart `>=3.4.3`) | `flutter --version`; also any `.fvmrc` / `environment.flutter` pin in `pubspec.yaml` | `flutter pub get` fails version solving on the Dart SDK constraint ("requires SDK version >=3.4.3") (KI-F015 / FLUTTER-AUDIT-16). Every published plugin version (`0.0.1`–`1.1.0`) requires Dart `>=3.4.3`, which ships with Flutter `3.22.2`, so pinning an older plugin doesn't help — upgrading Flutter is the only path. That is the customer's decision — ask; don't upgrade it yourself. |
 | iOS deployment target `15.0` (was `12.0`) | `platform :ios` in `ios/Podfile`, `Runner` deployment target | `pod install` fails (KI-F013 / FLUTTER-AUDIT-15). See Step 3. |
 
-If the customer can't meet either floor, pin **exactly** `pushengage_flutter_sdk: 1.0.0` (not `^1.0.0` — the caret resolves to `1.1.0`), use `pod 'PushEngageExtension', '1.0.0'` in the NSE/NCE blocks, and tell them In-App Messaging is unavailable on `1.0.0` (FLUTTER-BP-10).
+If the customer can't meet the iOS floor (must support iOS 12–14), pin **exactly** `pushengage_flutter_sdk: 1.0.0` (not `^1.0.0` — the caret resolves to `1.1.0`), use `pod 'PushEngageExtension', '1.0.0'` in the NSE/NCE blocks, and tell them In-App Messaging is unavailable on `1.0.0` (FLUTTER-BP-10).
 
 Add (or update) the dependency:
 
@@ -223,16 +223,16 @@ Add these keys (most are added automatically by Xcode when enabling Push Notific
 <string>group.<your-app-bundle>.pushengage</string>
 
 <key>PushEngageAutoHandleDeeplinkURL</key>
-<string>NO</string>
+<false/>
 
 <key>PushEngageInAppEnabled</key>
-<string>NO</string>
+<false/>
 ```
 
 - `UIBackgroundModes` — required for silent / data pushes and background image downloads.
 - `PushEngage_App_Group_Key` — must match the App Group ID enabled on both the main target and the NSE target (see `nse-setup.md`). Mismatch breaks rich-push analytics (FLUTTER-AUDIT-09 / KI-F007).
-- `PushEngageAutoHandleDeeplinkURL` — `"NO"` (default). Set to `"YES"` only if you want http(s) URLs from notifications to auto-open in Safari without going through your handler.
-- `PushEngageInAppEnabled` — `"NO"` (default). Toggle when in-app messaging is opted into.
+- `PushEngageAutoHandleDeeplinkURL` — `<false/>` (default). Set to `<true/>` only if you want the SDK to open http(s) URLs from notifications itself; the `deepLinkStream` event for that tap then has a null `deepLink`. Both keys are read as Booleans — a `<string>YES</string>` is ignored.
+- `PushEngageInAppEnabled` — `<false/>` (default). Only matters when the SDK opens a URL itself (`PushEngageAutoHandleDeeplinkURL` = `<true/>`, or a sponsored notification): `<true/>` opens it in an in-app WKWebView, `<false/>` in Safari. Unrelated to In-App Messaging.
 
 ## Step 4 — Pin recap
 

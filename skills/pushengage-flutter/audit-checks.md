@@ -12,13 +12,13 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **Pattern:** `pushengage_flutter_sdk: ^0.0.1` (or any value `< 1.0.0`, including `^0.0.2`, `>= 0.0.1`, `any`, or a major-only constraint). Also flag `^1.0.0` — the caret resolves to `1.1.0`, so it is neither a stable fallback nor an explicit choice.
 
-**Exempt:** a deliberate **exact** `pushengage_flutter_sdk: 1.0.0` pin kept because the app must support iOS 12–14 (FLUTTER-AUDIT-15) or cannot move to Flutter `3.22.2` (FLUTTER-AUDIT-16). Don't bump it; note that In-App Messaging is unavailable on `1.0.0`.
+**Exempt:** a deliberate **exact** `pushengage_flutter_sdk: 1.0.0` pin kept because the app must support iOS 12–14 (FLUTTER-AUDIT-15). Don't bump it; note that In-App Messaging is unavailable on `1.0.0`.
 
 **Categorize:** Likely cause (if customer reports runtime "no such method" errors on modern API calls).
 
 **References:** FLUTTER-BP-10, KI-F001.
 
-**Fix:** first confirm the two floors `1.1.0` raises — iOS deployment target 15.0 (FLUTTER-AUDIT-15) and Flutter SDK `>=3.22.2` (FLUTTER-AUDIT-16). If both are met, bump to `^1.1.0` in `pubspec.yaml`, then `flutter pub upgrade pushengage_flutter_sdk`. If either can't be met, pin exactly `1.0.0` instead (see Exempt). The current published version is `1.1.0` (`1.0.0` lacks In-App Messaging); older pins like `^0.0.1` are missing most of the modern API. Quote `install.md` Step 1.
+**Fix:** first confirm the two floors `1.1.0` needs — iOS deployment target 15.0 (FLUTTER-AUDIT-15) and Flutter SDK `>=3.22.2` (FLUTTER-AUDIT-16). If both are met, bump to `^1.1.0` in `pubspec.yaml`, then `flutter pub upgrade pushengage_flutter_sdk`. If iOS 15.0 can't be met, pin exactly `1.0.0` instead (see Exempt). If Flutter is below `3.22.2`, no plugin version resolves (all require Dart `>=3.4.3`) — the only path is a Flutter upgrade (FLUTTER-AUDIT-16). The current published version is `1.1.0` (`1.0.0` lacks In-App Messaging); older pins like `^0.0.1` are missing most of the modern API. Quote `install.md` Step 1.
 
 ---
 
@@ -223,13 +223,13 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **Files to check:** `pubspec.yaml` (`environment:` block and the plugin pin), `.fvmrc` / `.fvm/fvm_config.json` / `.tool-versions` if present, and the output of `flutter --version`.
 
-**Pattern:** `pushengage_flutter_sdk` pinned to `^1.1.0` (or anything resolving to `>= 1.1.0`) AND the Flutter SDK the project builds with is below `3.22.2`.
+**Pattern:** `pushengage_flutter_sdk` pinned to any version (every published version requires Dart `>=3.4.3`, which ships with Flutter `3.22.2`) AND the Flutter SDK the project builds with is below `3.22.2`.
 
-**Categorize:** Likely cause (`flutter pub get` fails version solving: "… pushengage_flutter_sdk … requires Flutter SDK version >=3.22.2, version solving failed").
+**Categorize:** Likely cause (`flutter pub get` fails version solving; the solver reports the Dart SDK constraint, e.g. "pushengage_flutter_sdk … requires SDK version >=3.4.3").
 
 **References:** FLUTTER-BP-13, KI-F015.
 
-**Fix:** upgrading Flutter is the customer's decision — ask, don't upgrade it yourself. If they upgrade to `>=3.22.2`, re-run `flutter pub get` and `cd ios && pod install`. If they can't, pin exactly `pushengage_flutter_sdk: 1.0.0` (not `^1.0.0`) and tell them In-App Messaging is unavailable.
+**Fix:** upgrading Flutter is the customer's decision — ask, don't upgrade it yourself. If they upgrade to `>=3.22.2`, re-run `flutter pub get` and `cd ios && pod install`. If they can't, tell them the plugin can't be installed on that Flutter — pinning `1.0.0` or an older version fails on the same Dart constraint.
 
 ## FLUTTER-AUDIT-17 — JitPack repository missing (Android)
 

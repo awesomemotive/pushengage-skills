@@ -50,7 +50,7 @@ Don't read further than this. The audit is bounded.
 **Pattern:**
 - `swizzleInjection` not inside `init()` → flag.
 - `setNotificationOpenHandler` called before `setInitialInfo` in the same scope → flag.
-- `setAppId` after `setInitialInfo` → flag.
+- `setAppID` after `setInitialInfo` → flag.
 **Category:** Worth fixing.
 **Fix:** reorder.
 

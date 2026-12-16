@@ -75,7 +75,7 @@ A dashboard-designed HTML message (banner at `top` / `bottom`, `center` modal, o
 
 ## IAM Trigger (app open vs custom event)
 
-What makes an in-app campaign appear. **App open** fires once per process lifetime (not on every foreground). **Custom** fires when the app reports a matching event via `triggerIAMEvent(...)`; the event name must match the dashboard exactly, case included. Not to be confused with a push **Trigger Campaign** (`sendTriggerEvent`) or a **Custom Event** (`trackEvent`) — those are server-side automation inputs, `triggerIAMEvent` is evaluated on the device.
+What makes an in-app campaign appear. **App open** fires once per process lifetime (not on every foreground). **Custom** fires when the app reports a matching event via `triggerIAMEvent(...)`; pass the event name exactly as on the dashboard, case included (iOS matches case-sensitively; Android ignores ASCII case). Not to be confused with a push **Trigger Campaign** (`sendTriggerEvent`) or a **Custom Event** (`trackEvent`) — those are server-side automation inputs, `triggerIAMEvent` is evaluated on the device.
 
 ## IAM Action / Custom Action
 

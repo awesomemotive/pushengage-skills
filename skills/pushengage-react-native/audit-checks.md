@@ -38,13 +38,13 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **Files to check:** `ios/Podfile`.
 
-**Pattern:** Inside an NSE or NCE target block, any `pod 'PushEngage', '<x>'` (the old app-side pod) — e.g. `~>0.0.5`, `0.0.5`, `0.0.6` — OR `pod 'PushEngageExtension', '<x>'` where `<x>` is anything other than `1.1.0` — including a `1.0.0` pin left over from the previous baseline. The plugin's transitive `PushEngage 1.1.0` requires `PushEngageExtension 1.1.0` exactly, so any other extension pin fails at `pod install`. As of 1.0.0 extension targets must link the extension-safe `PushEngageExtension` pod, not the app-side `PushEngage` pod.
+**Pattern:** Inside an NSE or NCE target block, any `pod 'PushEngage', '<x>'` (the old app-side pod) — e.g. `~>0.0.5`, `0.0.5`, `0.0.6` — OR `pod 'PushEngageExtension', '<x>'` where `<x>` differs from the `PushEngage` version the installed plugin resolves (check `Podfile.lock` / the installed package version: plugin `1.1.0` → `1.1.0`; plugin `1.0.x` → `1.0.0`). `PushEngage` pins `PushEngageExtension` to its own version exactly, so a mismatched extension pin fails at `pod install`. A `1.0.0` pin on plugin `1.0.x` is correct, not stale. As of 1.0.0 extension targets must link the extension-safe `PushEngageExtension` pod, not the app-side `PushEngage` pod.
 
-**Categorize:** Likely cause — `pod 'PushEngage'` in an extension target (or a `PushEngageExtension` pin other than `1.1.0`) conflicts with the plugin's transitive exact `1.1.0` resolution and fails at `pod install` / breaks rich-push. A customer upgrading from the prior spoke baseline will have `pod 'PushEngage', '0.0.6'` in their NSE/NCE blocks — that is now both stale AND the wrong pod; it must move to `pod 'PushEngageExtension', '1.1.0'`.
+**Categorize:** Likely cause — `pod 'PushEngage'` in an extension target (or a `PushEngageExtension` pin that differs from the plugin's transitive `PushEngage` version) conflicts with the plugin's exact resolution and fails at `pod install` / breaks rich-push. A customer upgrading from the prior spoke baseline will have `pod 'PushEngage', '0.0.6'` in their NSE/NCE blocks — that is now both stale AND the wrong pod; it must move to `pod 'PushEngageExtension'` at the plugin's `PushEngage` version.
 
 **References:** RN-BP-06, KI-RN011.
 
-**Fix:** change to `pod 'PushEngageExtension', '1.1.0'`. After editing, `cd ios && pod install`, then clean build (Xcode → Product → Clean Build Folder).
+**Fix:** change to `pod 'PushEngageExtension', '<the plugin's PushEngage version>'` (`1.1.0` on plugin `1.1.0`, `1.0.0` on plugin `1.0.x`). Recommend `1.1.0` only together with upgrading the npm package to `^1.1.0`. After editing, `cd ios && pod install`, then clean build (Xcode → Product → Clean Build Folder).
 
 ---
 
@@ -60,7 +60,7 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **References:** RN-AUDIT-03.
 
-**Fix:** ensure extension targets link `pod 'PushEngageExtension', '1.1.0'` (see `install.md` Step 3b). Remove any leftover `APPLICATION_EXTENSION_API_ONLY` / `CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES` overrides when convenient — they are no longer needed in 1.0.0.
+**Fix:** ensure extension targets link `pod 'PushEngageExtension'` at the plugin's `PushEngage` version — `1.1.0` on plugin `1.1.0` (see `install.md` Step 3b, RN-AUDIT-03). Remove any leftover `APPLICATION_EXTENSION_API_ONLY` / `CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES` overrides when convenient — they are no longer needed in 1.0.0.
 
 ---
 

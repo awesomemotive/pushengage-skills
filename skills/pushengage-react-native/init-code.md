@@ -72,14 +72,15 @@ export default function App() {
 }
 ```
 
-**Cold-boot tap recovery (iOS) — new in 1.0.0.** `onValueChanged` alone does NOT deliver a tap that *launched* the app from a force-quit state on iOS: that delivery happens before JS can subscribe. Call `getInitialNotification()` once on startup to recover it. On Android it resolves `null` (cold-boot deep links arrive through the host activity intent filter), so the call is safe cross-platform. The cold-boot tap is routed **exclusively** to `getInitialNotification()` and is never replayed through `onValueChanged`, so the two channels never deliver the same payload — no dedup needed.
+**Cold-boot tap recovery (iOS) — new in 1.0.0.** `onValueChanged` alone does NOT deliver a tap that *launched* the app from a force-quit state on iOS: that delivery happens before JS can subscribe. Call `getInitialNotification()` once on startup to recover it. On Android it resolves `null`, so the call is safe cross-platform. On iOS the cold-boot tap is routed **exclusively** to `getInitialNotification()` and is never replayed through `onValueChanged`, so the two channels never deliver the same payload — no dedup needed. On Android the plugin delivers nothing for a tap that launches the app: the link arrives as the host activity's launch `ACTION_VIEW` intent (via the intent-filter in `install.md` Step 2d), which RN's own `Linking.getInitialURL()` returns — the URL only, no `data` payload.
 
 **Critical rules:**
 
 1. Register inside the ROOT component's `useEffect`, with **empty dependency array `[]`**, BEFORE any auth gate, splash screen, or async startup work (RN-BP-02). Late registration → cold-boot tap loss (KI-RN003 — mirror of Flutter KI-F003).
 2. ALWAYS return `() => subscription.remove()` from the effect (RN-BP-08). Hot-reloads and unmount cycles otherwise leak listeners → duplicate callbacks.
-3. The handler receives `{ deepLink: string, data: { [k: string]: string } }`. `deepLink` is the URL string from the campaign; `data` is the custom payload.
+3. The handler receives `{ deepLink: string, data?: { [k: string]: string } }`. `deepLink` is the URL string from the campaign; `data` is the custom payload and may be absent (Android adds it only when the intent carries it; iOS passes an optional value) — read it with `data?.key`.
 4. Call `getInitialNotification()` once in the same startup effect alongside `onValueChanged` (RN-BP-13 / RN-AUDIT-17). On iOS this is the only way to recover a tap that launched the app from force-quit; on Android it resolves `null`.
+5. **Android: `onValueChanged` needs the manifest intent-filter.** The plugin emits it only from the activity's `onNewIntent`, and only for an `ACTION_VIEW` intent with data. Without a VIEW / DEFAULT / BROWSABLE intent-filter matching the deep link's scheme/host on the RN activity, plus `launchMode="singleTask"` (`install.md` Step 2d), the link never reaches the app and `onValueChanged` never fires on Android.
 
 ## 2. iOS — AppDelegate (`AppDelegate.swift` or `AppDelegate.mm`)
 

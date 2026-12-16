@@ -138,7 +138,7 @@ TriggerCampaign, DynamicSegment, IdentifyFields, and TrackEventPayload implement
 
 | Layer | Minimum |
 |---|---|
-| Flutter SDK | `>=3.22.2` (raised in `1.1.0`; was `>=3.3.0`). On an older Flutter, `flutter pub get` fails version solving — check before bumping (FLUTTER-BP-13 / FLUTTER-AUDIT-16 / KI-F015). |
+| Flutter SDK | `>=3.22.2` (`1.1.0` declares it; earlier versions declared `>=3.3.0`, but every version's Dart `>=3.4.3` constraint already required Flutter `3.22.2`). On an older Flutter, `flutter pub get` fails version solving on the Dart SDK constraint for every plugin version, `1.0.0` included — check before bumping (FLUTTER-BP-13 / FLUTTER-AUDIT-16 / KI-F015). |
 | Dart | `>=3.4.3 <4.0.0` |
 | iOS deployment target | `15.0` — the plugin podspec (`s.platform = :ios, '15.0'`) and the transitive `PushEngage`/`PushEngageExtension` `1.1.0` pods all require iOS 15.0. `flutter pub get` doesn't check it, so the constraint surfaces at `pod install` — set `platform :ios, '15.0'` in `ios/Podfile` and the `Runner` target's **Minimum Deployments** to 15.0 in Xcode (KI-F013 / FLUTTER-AUDIT-15). The SDK example app uses `15.0`. |
 | Android `minSdk` | `21` (the plugin's minimum). Native PushEngage Android SDK supports down to API 16, but the Flutter plugin caps at 21. |

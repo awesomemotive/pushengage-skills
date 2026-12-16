@@ -59,8 +59,8 @@ Don't read further than this. The audit is bounded.
 **Reference:** ANDROID-BP-04.
 **Read:** all `.kt`/`.java` referencing `setSmallIconResource(`. Pull out the string literal argument. List `app/src/main/res/drawable*/`.
 **Pattern:** `setSmallIconResource("X")` where no file named `X.xml` or `X.png` exists under any `res/drawable*/` folder.
-**Category:** Likely cause (silent fallback to default bell icon; no exception, no log).
-**Fix:** either add a drawable at `res/drawable/<X>.xml` (or `.png`) — transparent white-on-transparent monochrome — OR change the argument to a name that exists.
+**Category:** Likely cause of notifications not showing (the SDK sets small icon 0 and Android rejects the notification with "Invalid notification (no valid small icon)"; there is no fallback to the bundled bell).
+**Fix:** either add a drawable at `res/drawable/<X>.xml` (or `.png`) — transparent white-on-transparent monochrome — OR change the argument to a name that exists, OR remove the `setSmallIconResource` call so the SDK uses its bundled bell.
 
 ## Check ANDROID-AUDIT-04 — `google-services.json` at project root instead of `app/`
 
@@ -162,9 +162,9 @@ This check is a **heuristic** — collisions can also arise across different pac
 
 **Reference:** ANDROID-BP-17.
 **Read:** all `.kt`/`.java` under `app/src/main/`.
-**Pattern:** an import of `com.pushengage.pushengage.iam.` that is NOT `com.pushengage.pushengage.iam.action.IAMCustomActionHandler` (e.g. `IAMConfigurationManager`, `IAMController`), OR an `onRequestPermissionsResult` / `onConfigurationChanged` override that forwards to a `PushEngage`/IAM class.
+**Pattern:** an import of `com.pushengage.pushengage.iam.` that is NOT `com.pushengage.pushengage.iam.action.IAMCustomActionHandler`, `com.pushengage.pushengage.iam.PEIAMInsetsProvider`, `com.pushengage.pushengage.iam.PEIAMMessageInfo`, `com.pushengage.pushengage.iam.PEIAMPosition`, or `com.pushengage.pushengage.iam.PEIAMInsets` (e.g. `IAMConfigurationManager`, `IAMController`), OR an `onRequestPermissionsResult` / `onConfigurationChanged` override that forwards to a `PushEngage`/IAM class.
 **Category:** Worth fixing (restricted API — lint warning now, breakage on any SDK update; the forwarding is a no-op at best).
-**Fix:** delete the reference/forwarding. The public IAM surface is `triggerIAMEvent`, `setIAMCustomActionHandler`, `IAMCustomActionHandler`.
+**Fix:** delete the reference/forwarding. The public IAM surface is `triggerIAMEvent`, `setIAMCustomActionHandler`, `IAMCustomActionHandler`, and (1.1.0+) `setIAMInsetsProvider` with `PEIAMInsetsProvider` / `PEIAMMessageInfo` / `PEIAMPosition` / `PEIAMInsets`.
 
 ## Check ANDROID-AUDIT-15 — Kotlin lambda passed to `setIAMCustomActionHandler`
 

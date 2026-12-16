@@ -46,7 +46,7 @@ React Native-specific rules. Cite by rule ID in audit findings and debugging out
 
 ## RN-BP-06 — Do NOT add `pod 'PushEngage'` to the main app's `Runner`-style target
 
-**Rule:** The RN plugin pins `pod 'PushEngage', '1.1.0'` as a transitive dependency. Do NOT redeclare it in the customer's main app target in `ios/Podfile`. Only add `pod 'PushEngageExtension', '1.1.0'` (the extension-safe pod, new with the 1.0.0 two-pod split) to NSE/NCE target blocks (which don't go through RN's plugin resolution).
+**Rule:** The RN plugin pins `pod 'PushEngage', '1.1.0'` as a transitive dependency. Do NOT redeclare it in the customer's main app target in `ios/Podfile`. Only add `pod 'PushEngageExtension', '1.1.0'` (the extension-safe pod, new with the 1.0.0 two-pod split) to NSE/NCE target blocks (which don't go through RN's plugin resolution). That pin must equal the `PushEngage` version the installed plugin resolves — `1.1.0` for plugin `1.1.0`, `1.0.0` for plugin `1.0.x`.
 
 **Why:** Redeclaring the pod in the main target risks resolving a different version than what the RN plugin expects → symbol conflicts, runtime crashes, build-time errors when the iOS-native API surface diverges between versions.
 

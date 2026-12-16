@@ -146,7 +146,7 @@ Falls through to 1.3. Specifically check: NSE target exists and builds without `
 
 #### 1.6.6 — Logs
 
-If audit passes: `if (kDebugMode) PushEngage.enableLogging(true);` and read `log-readers.md` → Flutter section. Method-channel markers (`PushEngage#<method>`) show which Dart calls reached native. Fall through to Branch 7 if Android.
+If audit passes: `if (kDebugMode) PushEngage.enableLogging(true);` and read `log-readers.md` → Flutter section. The plugin doesn't log method-channel calls; use its `App Id set successfully` / `Failed to …` lines and the native logs. Fall through to Branch 7 if Android.
 
 ### 1.7 — React Native-specific sub-branch (no notifications arrive)
 
@@ -311,9 +311,9 @@ IAM is a separate channel from push: it needs only the App ID, so none of Branch
 
 Work down in order:
 
-1. **Synced?** Campaigns sync on init and ~every 6 h. Force-quit and relaunch after creating/editing a campaign. iOS: sync errors are error-level `os_log`, not stdout — capture both (`log-readers.md`).
-2. **IAM enabled for the site, campaign published and active?** A disabled site purges local campaigns. (No MCP tool exposes this today — ask the customer.)
-3. **Trigger:** app-open campaigns fire **once per process** — backgrounding is not a relaunch. Custom campaigns need the exact event string (case-sensitive); a blank name is rejected with `400 Event name is required`. Success from `triggerIAMEvent` only means "accepted".
+1. **Synced?** Campaigns sync on init and ~every 6 h. Force-quit and relaunch after creating/editing a campaign. iOS: the app-open sync failure is printed to stdout, but later sync errors are error-level `os_log` only — capture both (`log-readers.md`).
+2. **IAM enabled for the site, campaign published and active?** A disabled site shows nothing (iOS purges local campaigns; Android keeps them for when the site is re-enabled). (No MCP tool exposes this today — ask the customer.)
+3. **Trigger:** app-open campaigns fire **once per process** — backgrounding is not a relaunch. Custom campaigns need the exact event string — case-sensitive on iOS; Android ignores ASCII case, so on Android a case mismatch is not the cause. An empty name is rejected with `Event name is required` (`400` on Android and the wrappers); a whitespace-only name is accepted and matches nothing. Success from `triggerIAMEvent` only means "accepted".
 4. **Date window** (UTC, inclusive) — expired or not yet started campaigns are skipped.
 5. **Frequency cap** — a One-time campaign that already displayed on this device never shows again; clear app data / reinstall to reset.
 6. **Audience** — device-data rules (`platform` is exactly `iOS`/`Android`, `language` is bare `en`, versions compare component-wise) always evaluate; **subscriber-data rules are skipped until the device is a push subscriber and the record was fetched once** (fresh install: usually the second open). Simulator / no-push-entitlement builds never satisfy them.

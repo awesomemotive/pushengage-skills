@@ -138,5 +138,5 @@ The debug skill handles audit + known-issues + symptom tree.
 - Don't touch files outside the integration scope. No refactoring, no Swift-version migrations, no formatting passes.
 - Don't fetch URLs not in `references.md`.
 - Don't ask the customer for the `.p12` private key password in chat — they enter it directly on the dashboard.
-- Don't reference internal IAM types (`IAMController`, `IAMPosition`, …) or invent IAM methods (`enableInAppMessaging`, `pauseInAppMessages`, `dismissCurrentMessage`) — the public IAM surface is exactly `triggerIAMEvent`, `setIAMCustomActionHandler`, `PEIAMCustomActionHandler`.
+- Don't reference internal IAM types (`IAMController`, `IAMPosition`, …) or invent IAM methods (`enableInAppMessaging`, `pauseInAppMessages`, `dismissCurrentMessage`) — the public IAM surface is exactly `triggerIAMEvent`, `setIAMCustomActionHandler`, `PEIAMCustomActionHandler`, plus (`1.2.0`+) `setIAMInsetsProvider`, `PEIAMInsetsProvider`, `PEIAMMessageInfo`, `PEIAMPosition`. `PEIAMPosition` is public; `IAMPosition` is internal.
 - Don't invent the dashboard click-path for creating IAM campaigns; the docs don't specify it.

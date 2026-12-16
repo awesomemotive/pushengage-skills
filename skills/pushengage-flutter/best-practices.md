@@ -78,9 +78,9 @@ Flutter-specific rules. Cite by rule ID in audit findings and debugging output. 
 
 ## FLUTTER-BP-10 — Pin `pushengage_flutter_sdk` with `^1.1.0`, not a wide range
 
-**Rule:** Use a caret-pinned version in `pubspec.yaml`: `pushengage_flutter_sdk: ^1.1.0`. Don't use `>=1.0.0` or `any`. One exception: an app that has to stay on `1.0.0` (iOS 12–14 support, or a Flutter SDK below `3.22.2`) pins **exactly** `1.0.0` — never `^1.0.0`.
+**Rule:** Use a caret-pinned version in `pubspec.yaml`: `pushengage_flutter_sdk: ^1.1.0`. Don't use `>=1.0.0` or `any`. One exception: an app that has to stay on `1.0.0` (iOS 12–14 support) pins **exactly** `1.0.0` — never `^1.0.0`. A Flutter SDK below `3.22.2` is not a reason to pin `1.0.0` — no plugin version resolves there (FLUTTER-BP-13).
 
-**Why:** The caret admits later `1.x` releases and excludes a future `2.0.0` that could change the API. `1.x` releases keep the Dart API compatible, but a minor release can still raise platform floors: `1.1.0` raised the iOS deployment target to 15.0 and the minimum Flutter SDK to `3.22.2`. That is why the fallback must be an exact pin — `^1.0.0` resolves to `1.1.0` on any Flutter new enough for it, and the build then fails at `pod install` against an iOS 12–14 Podfile. `any` or an open `>=` additionally risks `pub upgrade` pulling a major bump. Mirror of XP-BP-06 and the iOS spoke's exact-pin rule.
+**Why:** The caret admits later `1.x` releases and excludes a future `2.0.0` that could change the API. `1.x` releases keep the Dart API compatible, but a minor release can still raise platform floors: `1.1.0` raised the iOS deployment target to 15.0. That is why the fallback must be an exact pin — `^1.0.0` resolves to `1.1.0`, and the build then fails at `pod install` against an iOS 12–14 Podfile. `any` or an open `>=` additionally risks `pub upgrade` pulling a major bump. Mirror of XP-BP-06 and the iOS spoke's exact-pin rule.
 
 **How to apply:** Audit check FLUTTER-AUDIT-01 (combined with KI-F001 stale-version detection). If `pubspec.yaml` shows `^0.0.1`, any pre-`1.0.0` pin, `^1.0.0`, `>= 1.0.0`, `any`, or a major-version-only constraint, flag with this rule ID and quote the fix. Don't flag a deliberate exact `1.0.0` pin (the exception above).
 
@@ -102,9 +102,9 @@ Flutter-specific rules. Cite by rule ID in audit findings and debugging output. 
 
 ## FLUTTER-BP-13 — Check the Flutter SDK is `>=3.22.2` before moving to plugin `^1.1.0`
 
-**Rule:** Before adding or bumping to `pushengage_flutter_sdk ^1.1.0`, read the project's Flutter version (`flutter --version`, plus any `.fvmrc` / `environment.flutter` pin). If it is below `3.22.2`, stop and ask the customer: upgrade Flutter, or pin exactly `1.0.0` and go without In-App Messaging. Don't upgrade Flutter yourself.
+**Rule:** Before adding or bumping to `pushengage_flutter_sdk ^1.1.0`, read the project's Flutter version (`flutter --version`, plus any `.fvmrc` / `environment.flutter` pin). If it is below `3.22.2`, stop and tell the customer the plugin needs a Flutter upgrade; ask whether they want to upgrade. Don't upgrade Flutter yourself, and don't offer a `1.0.0` pin as a workaround.
 
-**Why:** Plugin `1.1.0` raised its minimum Flutter SDK from `3.3.0` to `3.22.2`. On an older Flutter, `flutter pub get` fails version solving before anything else runs (KI-F015), and a Flutter SDK upgrade is outside the integration scope — it is the customer's call.
+**Why:** Every published plugin version (`0.0.1`, `0.0.2`, `1.0.0`, `1.1.0`) requires Dart `sdk: >=3.4.3 <4.0.0`, and Dart `3.4.3` ships with Flutter `3.22.2` (`1.1.0` also declares `flutter: >=3.22.2`; earlier versions declared `>=3.3.0`, but the Dart constraint already set the effective floor). On an older Flutter, `flutter pub get` fails version solving on the Dart SDK constraint ("requires SDK version >=3.4.3") whichever plugin version is pinned (KI-F015), and a Flutter SDK upgrade is outside the integration scope — it is the customer's call.
 
 **How to apply:** Audit check FLUTTER-AUDIT-16. Part of discovery in `SKILL.md` Part 1 and of `install.md` Step 1.
 
