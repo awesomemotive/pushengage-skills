@@ -26,7 +26,7 @@ The six skills follow the open [Agent Skills (`SKILL.md`) standard](https://agen
 /plugin install pushengage
 ```
 
-Installing the plugin also configures the official [PushEngage MCP server](https://github.com/awesomemotive/pushengage-mcp) (`@pushengage/mcp` via `npx`, Node.js 18+), which lets the agent operate your PushEngage account — send and schedule notifications, build segments, read analytics, manage site settings. On first use it opens a browser window to log in to your PushEngage account; until then the account tools simply stay idle.
+Installing the plugin also configures the official [PushEngage MCP server](https://www.pushengage.com/api/ai-agents#mcp-server), hosted at `https://mcp.pushengage.com/mcp` (nothing to install), which lets the agent operate your PushEngage account — send and schedule notifications, build segments, read analytics, manage site settings. On first use your browser opens the PushEngage sign-in and consent page; until you approve it the account tools simply stay idle. You can disconnect the agent at any time under **Connected apps** in the PushEngage dashboard.
 
 ### Other agents via the skills CLI ([skills.sh](https://skills.sh))
 

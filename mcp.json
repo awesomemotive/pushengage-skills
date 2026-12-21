@@ -2,9 +2,8 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
     "pushengage": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@pushengage/mcp"]
+      "type": "http",
+      "url": "https://mcp.pushengage.com/mcp"
     }
   }
 }

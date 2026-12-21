@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "pushengage": {
-      "command": "npx",
-      "args": ["-y", "@pushengage/mcp"]
+      "type": "http",
+      "url": "https://mcp.pushengage.com/mcp"
     }
   }
 }

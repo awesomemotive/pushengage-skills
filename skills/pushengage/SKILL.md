@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with any agent that supports the Agent Skills (SKILL.md) standard, including Claude Code and Cowork. Needs filesystem read access and a shell to detect the project type; some steps fetch allowlisted documentation URLs.
 metadata:
   author: PushEngage
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # PushEngage — Entry Skill
@@ -70,12 +70,12 @@ For best practices that apply regardless of platform (API key handling, permissi
 
 ## Dashboard-side tasks: the PushEngage MCP server
 
-These skills cover **SDK integration and debugging in the customer's codebase**. Account-side operations — sending or scheduling notifications, creating segments, reading analytics, changing site settings — are handled by the official PushEngage MCP server (`@pushengage/mcp`), whose tools appear with names like `mcp__pushengage__*` when it is connected (the Claude Code plugin configures it automatically; other agents can add it from `https://github.com/awesomemotive/pushengage-mcp`).
+These skills cover **SDK integration and debugging in the customer's codebase**. Account-side operations — sending or scheduling notifications, creating segments, reading analytics, changing site settings — are handled by the official PushEngage MCP server, hosted at `https://mcp.pushengage.com/mcp`, whose tools appear with names like `mcp__pushengage__*` when it is connected (the Claude Code plugin configures it automatically; other agents can add that URL as a remote HTTP MCP server, see `https://www.pushengage.com/api/ai-agents`). Every account tool takes a `site_id`; get it from `pushengage_list_sites`.
 
 - If the customer asks for a dashboard-side task and the MCP tools are available, use them.
 - During debugging, the MCP tools can verify account-side state (site config, campaign payloads) that the code alone can't show — prefer that over asking the customer to screenshot the dashboard.
 - If the MCP tools are not available, do NOT fabricate dashboard state. Tell the customer the steps to do it in the dashboard UI, or point them at the MCP server.
-- First MCP use triggers a browser login to the customer's PushEngage account — that prompt is expected, not an error.
+- First MCP use opens the PushEngage sign-in and consent page in the browser — that prompt is expected, not an error.
 
 ## In-App Messaging
 
