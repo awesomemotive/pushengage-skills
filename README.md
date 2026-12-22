@@ -28,9 +28,19 @@ The six skills follow the open [Agent Skills (`SKILL.md`) standard](https://agen
 
 Installing the plugin also configures the official [PushEngage MCP server](https://www.pushengage.com/api/ai-agents#mcp-server), hosted at `https://mcp.pushengage.com/mcp` (nothing to install), which lets the agent operate your PushEngage account — send and schedule notifications, build segments, read analytics, manage site settings. On first use your browser opens the PushEngage sign-in and consent page; until you approve it the account tools simply stay idle. You can disconnect the agent at any time under **Connected apps** in the PushEngage dashboard.
 
+### Cursor (plugin)
+
+The repository is also a Cursor plugin: it installs the six skills and the [PushEngage MCP server](https://www.pushengage.com/api/ai-agents#mcp-server). To install it from a local copy:
+
+```bash
+git clone https://github.com/awesomemotive/pushengage-skills ~/.cursor/plugins/local/pushengage
+```
+
+Then reload Cursor (**Developer: Reload Window**) and open **Customize** to check that the PushEngage skills and the `pushengage` MCP server are listed. The first time the agent uses an account tool, your browser opens the PushEngage sign-in and consent page.
+
 ### Other agents via the skills CLI ([skills.sh](https://skills.sh))
 
-Works with Cursor, Codex, Copilot, Windsurf, and other SKILL.md-compatible agents:
+Works with Codex, Copilot, Windsurf, and other SKILL.md-compatible agents (this installs the skills only, not the MCP server):
 
 ```bash
 npx skills add awesomemotive/pushengage-skills
