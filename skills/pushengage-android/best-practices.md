@@ -44,13 +44,13 @@ Android-specific rules. Cite by rule ID in audit findings and debugging output. 
 
 **How to apply:** Recommend during the `init-code.md` step if the customer mentions multi-channel needs. No automatic audit (the absence of custom channels is fine for most apps).
 
-## ANDROID-BP-06 — Gate `enableLogging(true)` behind `BuildConfig.DEBUG`
+## ANDROID-BP-06 — Keep detailed SDK logs out of release builds
 
-**Rule:** Wrap `PushEngage.enableLogging(true)` in `if (BuildConfig.DEBUG) { ... }`. Never ship release builds with logging on.
+**Rule:** On SDK `1.2.0`+, don't add logging code by default: debuggable builds log at DEBUG and release builds at WARN. Put any `setLogLevel(PELogLevel.VERBOSE)` or `DEBUG` call inside `if (BuildConfig.DEBUG) { ... }`. Don't use `enableLogging`, which is deprecated. On `<= 1.1.0`, wrap `enableLogging(true)` in `if (BuildConfig.DEBUG) { ... }`.
 
-**Why:** Verbose SDK logs may include subscriber IDs, FCM tokens, and request/response payloads. Release builds emitting these to logcat is a privacy and security smell. (This is the Android analog of XP-BP-07.)
+**Why:** `VERBOSE` prints request and response bodies. Tokens, subscriber hashes, emails and the standard personal fields are masked, but other attribute values print as sent; on `<= 1.1.0`, `enableLogging(true)` prints bodies and FCM tokens with no masking. `enableLogging(false)` is a trap on `1.2.0`: it restores the build default, so use `setLogLevel(PELogLevel.NONE)` to silence the SDK. Leaving release builds at the default is safe: a correctly configured app prints nothing. (This is the Android analog of XP-BP-07.)
 
-**How to apply:** Audit check (ANDROID-AUDIT-07) — grep for `enableLogging(true)`; flag any unconditional call (i.e., not inside a `BuildConfig.DEBUG` guard). The fix is a one-line wrap.
+**How to apply:** Audit check (ANDROID-AUDIT-07). To see full logs from any build without a code change, run `adb shell setprop log.tag.PushEngage VERBOSE` and restart the app; this works only if the app doesn't call `setLogLevel` or `enableLogging(true)`.
 
 ## ANDROID-BP-07 — `google-services.json` belongs at `app/google-services.json`
 
@@ -125,19 +125,19 @@ No automatic audit; surface as a "worth fixing" nudge during integration review.
 
 **How to apply:** When a customer calls `identify(...)`, check the JSON keys against the 12-field list and the values against String/Number/Boolean. If a key is custom, recommend `addSubscriberAttributes(...)`. This is a runtime 400 (not a compile error), so surface it as a best-practice nudge rather than a static audit.
 
-## ANDROID-BP-15 — Register `setFcmConfigErrorListener` in debug builds to catch FCM config mismatches
+## ANDROID-BP-15 — In `setFcmConfigErrorListener`, check the code before acting
 
-**Rule:** In debug builds, register `PushEngage.setFcmConfigErrorListener { code, msg -> … }` (added in `0.1.0`) — ideally **before** `Builder.build()` — to surface FCM configuration mismatches between the app's `google-services.json` and the dashboard service account. Marshal to the UI thread inside the callback before touching UI; gate any logging behind `BuildConfig.DEBUG` and treat the message as potentially containing config identifiers.
+**Rule:** When you register `PushEngage.setFcmConfigErrorListener { code, msg -> … }`, branch on `code`. Don't treat every call as a Firebase problem and don't match on `msg`. Keep the callback fast, and marshal to the UI thread before touching UI.
 
-**Why:** A sender-id / project-id mismatch between `google-services.json` and the PushEngage dashboard's Firebase service account is the #1 silent "no pushes ever arrive" cause — previously invisible. The listener fires `PEErrorCodes` 5001 (`FCM_SENDER_ID_MISMATCH`), 5002 (`FCM_PROJECT_ID_MISMATCH`), 5003 (`FCM_LOCAL_CONFIG_INVALID`), or 5004 (`FCM_CONFIG_BOTH_MISMATCH`). `FcmConfigErrorListener` is a Kotlin `fun interface`, so a lambda / SAM works. Note the callback may fire on a background networking thread, a FIS background thread, or the caller thread, and the init-time advisory check can fire against stale cached preferences — debounce before taking destructive action.
+**Why:** Despite its name, from `1.2.0` the listener receives every configuration error: App ID and setup (1xxx), site or subscriber rejected by PushEngage (2xxx), device conflicts (3003, 3004) and Firebase (5001 `FCM_SENDER_ID_MISMATCH`, 5002 `FCM_PROJECT_ID_MISMATCH`, 5003 `FCM_LOCAL_CONFIG_INVALID`, 5004 `FCM_CONFIG_BOTH_MISMATCH`). Each arrives once per launch, and a listener set late gets the latest 32. On `<= 1.1.0` only 5001–5004 arrive, on every sync, and nothing prints without `enableLogging(true)`. A Sender ID or project mismatch between `google-services.json` and the dashboard is a leading cause of "no pushes ever arrive". The callback runs on whichever thread found the error, and the check at `build()` can report a stale mismatch from the previous sync just after a dashboard fix, so don't take destructive action on one event.
 
-**How to apply:** Recommend during `init-code.md` / debugging "no notifications at all" symptoms. Pass `null` to clear the listener. No automatic audit; surface as a "worth doing" nudge in debug integrations.
+**How to apply:** For "no notifications at all" on `1.2.0`+, read the `[PE-nnnn]` lines in logcat first; no listener is needed. On `<= 1.1.0`, register it in debug builds before `Builder.build()`. Pass `null` to clear. Audit check ANDROID-AUDIT-16.
 
 ## ANDROID-BP-16 — Register the IAM custom-action handler app-wide in `Application.onCreate()`
 
 **Rule:** Call `PushEngage.setIAMCustomActionHandler(...)` once from the `Application` subclass (before or after `Builder.build()` — both work; the SDK stashes an early registration), not from an individual Activity.
 
-**Why:** In-app campaigns with `custom` buttons can display on any screen. A handler registered only inside one Activity leaves taps on every other screen unhandled — the SDK logs `No custom action handler set`, still counts the click, still dismisses the message, and the app never hears about it. Registering in `Application.onCreate()` covers every screen for the process lifetime. Inside the handler, route on `parameters["action"]` (the dashboard Action name); `actionId` is a dashboard-generated internal key like `"t04B05"`.
+**Why:** In-app campaigns with `custom` buttons can display on any screen. A handler registered only inside one Activity leaves taps on every other screen unhandled — the SDK logs a missing-handler warning, still counts the click, still dismisses the message, and the app never hears about it. Registering in `Application.onCreate()` covers every screen for the process lifetime. Inside the handler, route on `parameters["action"]` (the dashboard Action name); `actionId` is a dashboard-generated internal key like `"t04B05"`.
 
 **How to apply:** Audit check ANDROID-AUDIT-13 — `setIAMCustomActionHandler` appearing only in Activity classes (none in the `Application` subclass) is Worth fixing.
 

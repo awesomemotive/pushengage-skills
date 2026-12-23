@@ -16,7 +16,7 @@ React Native-specific rules. Cite by rule ID in audit findings and debugging out
 
 **Rule:** The `PushEngage.onValueChanged(...)` subscription must be created inside the root component's `useEffect` (the component passed to `AppRegistry.registerComponent`), with an empty dependency array `[]`, BEFORE any async startup work (auth check, splash, deferred routing, navigation gating). Return a cleanup function that calls `subscription.remove()`.
 
-**Why:** `onValueChanged` is a Turbo Module event emitter. The native side queues incoming deep links until the first subscriber attaches. If the customer registers the listener in a downstream screen's `useEffect` (post-auth, post-splash, behind a navigation gate), the native queue drains before the listener exists and the cold-boot tap is silently lost. Same root cause as Flutter KI-F003.
+**Why:** `onValueChanged` is a Turbo Module event emitter, and emitters keep nothing: an event sent while no listener is subscribed is dropped. If the customer registers the listener in a downstream screen's `useEffect` (post-auth, post-splash, behind a navigation gate), taps before that point are silently lost. (The tap that *launched* the app never arrives here — see RN-BP-13.) Same shape as Flutter KI-F003.
 
 **How to apply:** Audit check RN-AUDIT-12. Grep all source files for `PushEngage.onValueChanged(`. If the call appears in any component other than the one passed to `AppRegistry.registerComponent` (typically `App.tsx` or the navigator root), flag with this rule ID and KI-RN003.
 
@@ -38,19 +38,19 @@ React Native-specific rules. Cite by rule ID in audit findings and debugging out
 
 ## RN-BP-05 — Gate `enableLogging(true)` behind `if (__DEV__)`
 
-**Rule:** Wrap `PushEngage.enableLogging(true)` in `if (__DEV__) { ... }`. Never ship release builds with logging on.
+**Rule:** Wrap `PushEngage.enableLogging(true)` in `if (__DEV__) { ... }`, and gate `setLogLevel('debug')` / `setLogLevel('verbose')` the same way. Never ship release builds with debug logging on.
 
-**Why:** SDK logs may include subscriber IDs, FCM/APNs tokens, deep-link payloads, request/response bodies. Release builds leaking these are a privacy and security smell. Always gate `enableLogging(true)` behind `__DEV__`.
+**Why:** SDK logs may include subscriber data, deep-link payloads and (iOS, or Android at `'verbose'`) request/response bodies; iOS bodies can include the APNs token. Release builds leaking these are a privacy and security smell. On Android the SDK masks tokens and IDs and, without any call, already logs `debug` in debuggable builds and warnings/errors in release builds: leave those on, since they explain integration problems, or use `setLogLevel('none')` for silence — `enableLogging(false)` no longer silences it. Don't forward `'verbose'` lines from `setLogHandler` to a remote service.
 
 **How to apply:** Audit check RN-AUDIT-11. Grep all source files for `PushEngage.enableLogging(true)`. If not wrapped in a `__DEV__` (or equivalent) guard, flag. Cosmetic category.
 
-## RN-BP-06 — Do NOT add `pod 'PushEngage'` to the main app's `Runner`-style target
+## RN-BP-06 — Do NOT add the PushEngage iOS SDK to the main app target
 
-**Rule:** The RN plugin pins `pod 'PushEngage', '1.1.0'` as a transitive dependency. Do NOT redeclare it in the customer's main app target in `ios/Podfile`. Only add `pod 'PushEngageExtension', '1.1.0'` (the extension-safe pod, new with the 1.0.0 two-pod split) to NSE/NCE target blocks (which don't go through RN's plugin resolution). That pin must equal the `PushEngage` version the installed plugin resolves — `1.1.0` for plugin `1.1.0`, `1.0.0` for plugin `1.0.x`.
+**Rule:** The RN plugin brings the iOS SDK (`PushEngage 1.3.0`) to the app as a Swift package. Don't add a PushEngage pod line to `ios/Podfile`, and don't add the `pushengage-ios-sdk` package to the app target in Xcode. Only NSE/NCE targets (which don't go through RN's plugin resolution) link the package directly: the `PushEngageExtension` product, **Exact Version** equal to the plugin's pin — `1.3.0` for plugin `1.2.0`.
 
-**Why:** Redeclaring the pod in the main target risks resolving a different version than what the RN plugin expects → symbol conflicts, runtime crashes, build-time errors when the iOS-native API surface diverges between versions.
+**Why:** A second copy of the SDK in the app target causes duplicate-symbol and module errors, and no pod exists for the version the plugin uses. Exact Version keeps the extension on the same SDK release as the app when a newer iOS SDK is published.
 
-**How to apply:** Audit check RN-AUDIT-10. Read `ios/Podfile`. If `target '<AppName>' do ... pod 'PushEngage' ... end` appears (main app target, not NSE/NCE), flag with this rule ID.
+**How to apply:** Audit checks RN-AUDIT-03 and RN-AUDIT-10. When the plugin is upgraded, check its iOS pin in `version-matrix.md` and update the extension package version with it.
 
 ## RN-BP-07 — Treat subscriber IDs and profile IDs as PII
 
@@ -62,9 +62,9 @@ React Native-specific rules. Cite by rule ID in audit findings and debugging out
 
 ## RN-BP-08 — Return `() => subscription.remove()` from `useEffect`
 
-**Rule:** When subscribing to `PushEngage.onValueChanged(...)` (or any future event emitter), store the returned `EventSubscription` and return a cleanup function from the `useEffect` that calls `subscription.remove()`.
+**Rule:** When subscribing to `PushEngage.onValueChanged(...)`, `onNotificationOpened(...)`, `onFcmConfigError(...)` or `onIAMCustomAction(...)`, store the returned `EventSubscription` and return a cleanup function from the `useEffect` that calls `subscription.remove()`.
 
-**Why:** Without cleanup, hot-reloads (development) and unmount cycles (production) leave dead listeners attached. The native side fan-outs deep-link events to every attached listener, so duplicate callbacks fire. In production this is mostly cosmetic; in dev it's painful.
+**Why:** Without cleanup, hot-reloads (development) and unmount cycles (production) leave dead listeners attached. The native side fans out deep-link events to every attached listener, so duplicate callbacks fire. In production this is mostly cosmetic; in dev it's painful.
 
 **How to apply:** Recommend during `init-code.md` walkthrough. Audit hint: if `onValueChanged` appears inside a `useEffect` without a returned cleanup function, flag as a "worth fixing" finding.
 
@@ -72,15 +72,15 @@ React Native-specific rules. Cite by rule ID in audit findings and debugging out
 
 **Rule:** Every time `package.json`'s `@pushengage/pushengage-react-native` entry changes (added, version bumped) and the customer runs `npm install` or `yarn add`, they MUST follow it with `cd ios && pod install` before the iOS build will resolve correctly.
 
-**Why:** npm/yarn don't auto-trigger CocoaPods resolution. After `npm install`, the plugin's symlinked podspec exists locally, but the customer's `Podfile.lock` doesn't know about it until `pod install` runs. Skipping = "Pod not found" / "PushEngage pod missing" errors. (KI-RN005.)
+**Why:** npm/yarn don't auto-trigger CocoaPods resolution. After `npm install`, the plugin's symlinked podspec exists locally, but the customer's `Podfile.lock` doesn't know about it until `pod install` runs. Skipping = "Pod not found" / missing-module errors. (KI-RN005.)
 
-**How to apply:** Surface as a checklist item during `install.md`. Audit equivalent: if `ios/Podfile.lock` doesn't mention `pushengage-react-native` (or the PushEngage pod) but `package.json` does, flag as a missing `pod install` step.
+**How to apply:** Surface as a checklist item during `install.md`. Audit equivalent: if `ios/Podfile.lock` doesn't mention `pushengage-react-native` but `package.json` does, flag as a missing `pod install` step.
 
 ## RN-BP-10 — Pin `@pushengage/pushengage-react-native` with a caret minor
 
-**Rule:** Use a caret-pinned version in `package.json`: `"@pushengage/pushengage-react-native": "^1.1.0"`. Don't use `*`, `latest`, or `>=`.
+**Rule:** Use a caret-pinned version in `package.json`: `"@pushengage/pushengage-react-native": "^1.2.0"`. Don't use `*`, `latest`, or `>=`.
 
-**Why:** Caret-pinning lets compatible `1.x` upgrades through but excludes a future `2.0.0` that could change the API. `^1.1.0` is the floor because In-App Messaging (`triggerIAMEvent`, `onIAMCustomAction`) only exists from `1.1.0`. Mirror of XP-BP-06 / FLUTTER-BP-10.
+**Why:** Caret-pinning lets compatible `1.x` upgrades through but excludes a future `2.0.0` that could change the API. `^1.2.0` is the floor because older versions use the iOS SDK from CocoaPods, which gets no more releases, and lack `onNotificationOpened`. When a version bump changes the plugin's iOS pin, the extension targets' package version must follow (RN-BP-06). Mirror of XP-BP-06 / FLUTTER-BP-10.
 
 **How to apply:** Audit check RN-AUDIT-13-adjacent. If `package.json` shows `"*"`, `"latest"`, `">=0.0.0"`, or any too-loose constraint, flag with this rule ID.
 
@@ -96,7 +96,7 @@ React Native-specific rules. Cite by rule ID in audit findings and debugging out
 
 **Rule:** In the root component's startup effect, call `getInitialNotification()` once (in addition to subscribing `onValueChanged`) and route the result if non-null.
 
-**Why:** On iOS the force-quit launch tap is delivered before JS can attach to `onValueChanged`; call `getInitialNotification()` once on startup to recover it, otherwise that launch tap isn't seen by `onValueChanged`. Android resolves `null`, so the call is cross-platform-safe. The cold-boot tap is routed exclusively to the pull API and never replayed through `onValueChanged`. New in 1.0.0.
+**Why:** On iOS the force-quit launch tap is delivered before JS can attach to `onValueChanged`; call `getInitialNotification()` once on startup to recover it, otherwise that launch tap isn't seen by `onValueChanged`. Android resolves `null`, so the call is cross-platform-safe. The cold-boot tap is routed exclusively to the pull API and never replayed through `onValueChanged`. To get the launching tap on Android too, use `onNotificationOpened` instead (RN-BP-16).
 
 **How to apply:** Audit check RN-AUDIT-17. If `onValueChanged` is registered but `getInitialNotification` is never called, flag as "worth fixing" with KI-RN003.
 
@@ -112,9 +112,25 @@ React Native-specific rules. Cite by rule ID in audit findings and debugging out
 
 **Rule:** Subscribe to `onIAMCustomAction` directly. Don't call `PushEngage.setIAMCustomActionHandlerEnabled(...)` — native forwarding is enabled automatically on module load — and don't reference `getIAMDatabaseState()`, which was removed before release.
 
-**Why:** `setIAMCustomActionHandlerEnabled` exists only on the native codegen spec and is called once by the module itself; it is not on the exported `PushEngage` object, so calling it throws `undefined is not a function` (same pattern as the removed `setFcmConfigErrorListenerEnabled`). Pre-release design docs mention both names; the shipped `1.1.0` API is `triggerIAMEvent` + `onIAMCustomAction` + the `IAMCustomAction` type.
+**Why:** `setIAMCustomActionHandlerEnabled` exists only on the native codegen spec and is called once by the module itself; it is not on the exported `PushEngage` object, so calling it throws `undefined is not a function` (same pattern as the removed `setFcmConfigErrorListenerEnabled`). Pre-release design docs mention both names; the public API is `triggerIAMEvent` + `onIAMCustomAction` + the `IAMCustomAction` type.
 
 **How to apply:** Audit check RN-AUDIT-20 (Likely cause — runtime TypeError). KI-RN015.
+
+## RN-BP-16 — Route each notification tap from one listener only
+
+**Rule:** Choose one routing channel. Either `onValueChanged` + `getInitialNotification` (deep links), or `onNotificationOpened` (every tap, including button taps, taps with no link, and the tap that launched the app on both platforms). If the app uses both, only one may navigate. In `onNotificationOpened`, open `url` only when `urlOpenedBySdk` is `false`. Don't call the native `setNotificationOpenHandler` from the AppDelegate or `MainApplication`.
+
+**Why:** The same tap can be delivered to both channels, so routing from both opens the screen twice. By default the SDK opens links itself on Android but not on iOS, which is why `urlOpenedBySdk` must be checked rather than assumed. The native SDKs keep a single open handler, owned by the module: replacing it silences the JS listeners.
+
+**How to apply:** Audit check RN-AUDIT-21. Template in `init-code.md` Section 1.
+
+## RN-BP-17 — Check `code` before acting on `onFcmConfigError`
+
+**Rule:** Branch on `code`, and never match on `message` text. Only `5001`–`5004` mean a Firebase misconfiguration.
+
+**Why:** From plugin `1.2.0` the stream also carries App ID and setup errors (`1xxx`), site or subscriber rejections (`2xxx`) and device conflicts (`3xxx`). `message` is three lines (what happened, `Fix:`, `Docs:`) and is meant for a developer, not for the app's users.
+
+**How to apply:** Audit check RN-AUDIT-22.
 
 ---
 

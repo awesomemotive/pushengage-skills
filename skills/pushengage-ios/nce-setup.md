@@ -15,7 +15,7 @@ Ask first: "Do you need a custom expanded notification UI (your own SwiftUI / UI
 1. Xcode → **File → New → Target → Notification Content Extension**.
 2. Click **Next**, name it (e.g. `PushEngageNotificationContentExtension`).
 3. When Xcode asks **Activate scheme?** → **Cancel**.
-4. Select the top-level project → select the NCE target → set **Deployment Target ≥ iOS 15** (the SDK's minimum since `1.1.0`, unchanged in `1.2.0`).
+4. Select the top-level project → select the NCE target → set **Deployment Target ≥ iOS 15** (the SDK's minimum since `1.1.0`, unchanged since).
 
 ## Step 2 — Set `UNNotificationExtensionCategory` (IOS-BP-09)
 
@@ -50,7 +50,7 @@ Or, for multiple categories:
 
 ## Step 3 — Add SDK dependency to NCE target
 
-Same pattern as NSE (Step 2 of `nse-setup.md`), using the same package manager as the app target — never mix them (KI-012): either SPM (add the **`PushEngageExtension`** product from the `pushengage-ios-sdk` package, Up to Next Major from `1.2.0`, NOT `PushEngage`) or, for an existing CocoaPods app, CocoaPods (add a nested `target '<NCE target>' do pod 'PushEngageExtension', '1.1.0' end` to the Podfile, then `pod install`; `1.1.0` is the last pod).
+Same pattern as NSE (Step 2 of `nse-setup.md`), using the same package manager as the app target — never mix them (KI-012): either SPM (add the **`PushEngageExtension`** product from the `pushengage-ios-sdk` package, Up to Next Major from `1.3.0`, NOT `PushEngage`) or, for an existing CocoaPods app, CocoaPods (add a nested `target '<NCE target>' do pod 'PushEngageExtension', '1.1.0' end` to the Podfile, then `pod install`; `1.1.0` is the last pod).
 
 ## Step 4 — Replace the generated NotificationViewController.swift
 

@@ -7,10 +7,10 @@ Two package managers: **Swift Package Manager (SPM)** — the only channel for S
 | Customer's repo state | Use |
 |---|---|
 | PushEngage already installed with CocoaPods (`pod 'PushEngage'` in the `Podfile`) | **CocoaPods, `1.1.0`.** Keep them there — don't migrate unasked. Tell them `1.1.0` is the last pod: to get `1.2.0`+ they must move to SPM (see "Migrating from CocoaPods to SPM" below), and offer it. |
-| PushEngage already installed with SPM | SPM (Up to Next Major from `1.2.0`). |
+| PushEngage already installed with SPM | SPM (Up to Next Major from `1.3.0`). |
 | Uses CocoaPods for other pods, no PushEngage yet | CocoaPods `1.1.0` (they're already invested), **but say plainly** that this pins them to the last pod and that `1.2.0`+ is SPM-only; if they'd rather be on the current SDK, use SPM for PushEngage (SPM packages and other pods coexist fine — PushEngage just must not be in both). |
 | SPM packages only, no Podfile | SPM |
-| Neither (greenfield) | **SPM**, `1.2.0` |
+| Neither (greenfield) | **SPM**, `1.3.0` |
 
 **Never mix the two for PushEngage.** Don't link PushEngage through CocoaPods for one target and SPM for another (e.g. app on SPM, NSE on CocoaPods), and don't keep the pods after adding the package. Two copies of the `PushEngage` / `PushEngageExtension` modules cause duplicate-symbol and module errors (KI-012). Flutter and React Native apps get the SDK through their plugin (CocoaPods `1.1.0`) — never add the Swift package there.
 
@@ -18,14 +18,14 @@ Two package managers: **Swift Package Manager (SPM)** — the only channel for S
 
 1. In Xcode → **File → Add Package Dependencies…**
 2. Paste: `https://github.com/awesomemotive/pushengage-ios-sdk`
-3. Dependency Rule: **Up to Next Major Version**, from **`1.2.0`**. Click **Add Package**.
+3. Dependency Rule: **Up to Next Major Version**, from **`1.3.0`**. Click **Add Package**.
 4. Under **Add to Target**, link the **`PushEngage`** product to the main app target. If you have NSE/NCE targets, link the **`PushEngageExtension`** product to those (not `PushEngage`). In an Objective-C app, also link **`PushEngageExtension`** to the app target so the code can read notification result types. (If NSE/NCE targets don't exist yet, most flows add them *after* this step — come back then.)
 5. Click **Add Package**.
 
 For a `Package.swift`-based target:
 
 ```swift
-.package(url: "https://github.com/awesomemotive/pushengage-ios-sdk.git", from: "1.2.0")
+.package(url: "https://github.com/awesomemotive/pushengage-ios-sdk.git", from: "1.3.0")
 ```
 
 and depend on `.product(name: "PushEngage", package: "pushengage-ios-sdk")` (app) or `.product(name: "PushEngageExtension", package: "pushengage-ios-sdk")` (extensions).

@@ -109,7 +109,8 @@ The success criterion is **a real test notification reaches the customer's devic
 1. Customer connects a **real device with Google Play Services** — NOT an emulator without GMS. FCM will not deliver to a GMS-less image.
 2. Customer installs and launches the app once → grants the notification permission when prompted (Android 13+).
 3. Customer goes to PushEngage dashboard → Campaign → Push Broadcasts → Create New Push Broadcast → fills minimal fields → sends to the test device (or to "All Subscribers" if it's the only one).
-4. Ask the customer: "Did the notification arrive?"
+4. If anything looks wrong, run `adb logcat -s PushEngage` on a debug build: the `Setup check` list and any `[PE-nnnn]` line with its `Fix:` name the problem.
+5. Ask the customer: "Did the notification arrive?"
 
 **If yes** → go to Part 5.
 **If no** → hand off to `pushengage-debug/SKILL.md` with the symptom "test push didn't arrive."
@@ -120,7 +121,7 @@ Single short message. Don't auto-apply; list rule IDs and one-line summaries —
 
 - XP-BP-01: move the App ID UUID out of source into `BuildConfig` or a resource (you currently have it hardcoded).
 - XP-BP-03: request notification permission at a meaningful user moment, not on launch.
-- XP-BP-07: gate `enableLogging` behind `BuildConfig.DEBUG`.
+- XP-BP-07 / ANDROID-BP-06: no logging code is needed on `1.2.0`+; remove any `enableLogging` call, and keep `setLogLevel(PELogLevel.VERBOSE)` out of release builds.
 - ANDROID-BP-04: set a proper monochrome notification icon — Android renders a white/silhouette bell if you ship `ic_launcher` as the small icon.
 - ANDROID-BP-05: create named notification channels at app start (Android 8+) so users can manage categories.
 - ANDROID-BP-13: warn the customer about OEM background restrictions (Xiaomi, Oppo, Vivo, Huawei) and link them to the audit check.
@@ -138,7 +139,9 @@ If the customer says any of the following — or if Part 4 verification fails �
 - "Build fails" (Gradle sync, manifest merger, duplicate class, etc.)
 - "App force-closes on launch after install" (often an `Application` init order issue or missing `google-services.json`)
 - "Subscriber count looks wrong" / "I'm not registering as a subscriber"
-- "Deep link from notification doesn't open the right screen" (SDK `1.1.0`+: `setNotificationOpenHandler` + the `com.pushengage.auto_handle_deeplink_url` manifest switch — see `version-matrix.md`; on `<= 1.0.1`, taps after a cold open from a notification can stop working, KI-A013)
+- "Deep link from notification doesn't open the right screen" (SDK `1.1.0`+: `setNotificationOpenHandler` + the `com.pushengage.auto_handle_deeplink_url` manifest switch — see `version-matrix.md`; on `<= 1.0.1`, taps after a cold open from a notification can stop working, KI-A013; which link types the SDK opens changed in `1.2.0` — same file, "Notification link opening")
+- "A `[PE-nnnn]` error is in logcat" → `version-matrix.md` → "Integration error codes"; the line's own `Fix:` text usually settles it
+- "PushEngage prints logs I never turned on" / "`enableLogging(false)` doesn't silence it" → ANDROID-BP-06
 - "In-app message never appears" / "in-app button does nothing" / "custom action never reaches my code" / "`setIAMCustomActionHandler { }` doesn't compile" → diagnostic tree Branch 8 + `in-app-messaging.md` (KI-A008 for the lambda compile error)
 
 The debug skill handles audit + known-issues + symptom tree.

@@ -13,23 +13,20 @@ Same target type as a native iOS app's NSE, but bundled inside the Flutter proje
 
 The NSE target must be created through Xcode's UI. **Do not edit `.pbxproj` programmatically** — that's fragile and error-prone. Walk the customer through these clicks.
 
-1. **Open the workspace** — `cd ios && open Runner.xcworkspace`. NOT `Runner.xcodeproj` — `pod install` generates the workspace, which is what Xcode needs.
+1. **Open the workspace** — `cd ios && open Runner.xcworkspace`. NOT `Runner.xcodeproj` — the workspace is what Flutter builds. Run the Flutter build in `install.md` Step 3c first, so the plugin's Swift packages are already in the project.
 2. **File → New → Target...**
 3. Pick **Notification Service Extension**. Click Next.
-4. **Product name:** `NotificationServiceExtension` (or match whatever name you'll use in the Podfile target block below — they MUST match).
+4. **Product name:** `NotificationServiceExtension`.
 5. **Bundle Identifier:** `<your-main-bundle>.NotificationServiceExtension` (Xcode pre-fills this; usually correct).
 6. **Language:** Swift.
 7. **Deployment target (in the target's settings after creation):** **iOS 15**. Xcode's default is iOS 10 — override it. Matches the rest of the project per `install.md`.
 8. When Xcode prompts to **"Activate scheme"** — click **Cancel**. (Activating switches the run scheme to the NSE, which makes debugging the main app harder.)
-9. Replace the auto-generated `NotificationService.swift` with the PushEngage NSE template (below).
-10. Add the NSE target to `ios/Podfile`:
-    ```ruby
-    target 'NotificationServiceExtension' do
-      use_frameworks!
-      pod 'PushEngageExtension', '1.1.0'
-    end
-    ```
-11. Run `pod install` from `ios/`.
+9. **Add the iOS SDK to the NSE target.** Flutter doesn't manage extension targets, so this is a manual step:
+    - **File → Add Package Dependencies…**, enter `https://github.com/awesomemotive/pushengage-ios-sdk.git`.
+    - **Dependency Rule:** **Exact Version** `1.3.0` — the version the plugin pins (`version-matrix.md`). A different exact version fails to resolve.
+    - In the product list, set **PushEngageExtension** → **NotificationServiceExtension**, and leave **PushEngage** at **None**. Don't add either product to `Runner`; the plugin already supplies it.
+10. Replace the auto-generated `NotificationService.swift` with the PushEngage NSE template (below).
+11. Make sure `ios/Podfile`, if there is one, has no PushEngage pod line and no target block for the NSE left over from an older setup (FLUTTER-AUDIT-04).
 12. Add **App Groups** capability:
     - In Xcode, select the NSE target → Signing & Capabilities tab → **+ Capability** → **App Groups**.
     - Check the SAME App Group ID you set up for the main `Runner` target (e.g., `group.<your-bundle>.pushengage`).
@@ -80,22 +77,25 @@ class NotificationService: UNNotificationServiceExtension {
 
 Same template as the iOS-native spoke's NSE setup. The Flutter project is irrelevant to the NSE's source — it operates entirely in the iOS extension process.
 
-> Under iOS SDK 1.0.0 the extension imports `PushEngageExtension` (NOT `PushEngage`) and calls the helpers with the `PushEngageExtension.` prefix. Method names and signatures are unchanged — only the module/class prefix. The `@available(iOSApplicationExtension 10.0, *)` annotation can stay; it's not load-bearing (the pod's deployment target is 15 from `1.1.0`).
+> The extension imports `PushEngageExtension` (NOT `PushEngage`) and calls the helpers with the `PushEngageExtension.` prefix. The `@available(iOSApplicationExtension 10.0, *)` annotation can stay; it's not load-bearing (the SDK's deployment target is 15).
 
 ## Common failures
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Build error: "Application extensions cannot use PushEngage" | The NSE block still pins `pod 'PushEngage'` (the non-extension-safe app pod) instead of the extension-safe `PushEngageExtension`. Under iOS SDK 1.0.0 the `APPLICATION_EXTENSION_API_ONLY = 'No'` override is gone (obsolete) — this is now purely a wrong-pod problem. | Switch the NSE block to `pod 'PushEngageExtension', '1.1.0'`, then `cd ios && pod install`. FLUTTER-AUDIT-04. |
-| Build error: "Pod 'PushEngageExtension' not found" | Forgot `pod install` after adding the NSE target block, OR the block still references `PushEngage` instead of `PushEngageExtension` | Confirm the block pins `pod 'PushEngageExtension', '1.1.0'`, then `cd ios && pod install`. |
+| Build error: "Application extensions cannot use PushEngage" | The NSE target links the app product `PushEngage` instead of the extension-safe `PushEngageExtension`. | In the NSE target → General → Frameworks and Libraries, remove `PushEngage` and add `PushEngageExtension`. FLUTTER-AUDIT-04. |
+| Build error: `No such module 'PushEngageExtension'` | The package product was never added to the NSE target (step 9), or was added to `Runner` instead | Add `PushEngageExtension` to the NSE target. FLUTTER-AUDIT-03. |
+| Package resolution error naming `pushengage-ios-sdk` | The package is pinned to a version other than the one the plugin pins | Set the rule to **Exact Version** `1.3.0`. FLUTTER-AUDIT-03. |
+| Duplicate-symbol or module errors | A PushEngage pod is still in `ios/Podfile` next to the Swift package | Remove the pod lines. FLUTTER-AUDIT-04 / KI-012. |
 | Build error: "PushEngageExtension was built for iOS X" or arch mismatch | NSE deployment target mismatched with the main app's | Set NSE deployment target to iOS 15 (matches main app per `install.md`). |
-| Rich-push image doesn't display | NSE not present, OR NSE present but `Podfile` pin is stale `pod 'PushEngage', '0.0.6'`/`~>0.0.4` instead of `pod 'PushEngageExtension', '1.1.0'` (KI-F011), OR App Groups capability not enabled on both targets, OR `PushEngage_App_Group_Key` mismatch | Walk through all four: target exists + builds + App Groups on both + Info.plist key matches. FLUTTER-AUDIT-03, FLUTTER-AUDIT-09. |
+| Rich-push image doesn't display | NSE not present, OR NSE present but not linked to `PushEngageExtension`, OR App Groups capability not enabled on both targets, OR `PushEngage_App_Group_Key` mismatch | Walk through all four: target exists + builds + App Groups on both + Info.plist key matches. FLUTTER-AUDIT-03, FLUTTER-AUDIT-09. |
 
 ## Edit posture
 
 - Xcode UI work (target creation, capability enabling) is customer-driven. You instruct; don't auto-edit `.pbxproj`.
 - NSE source file content is **auto-edit + announce**. Replace the auto-generated `NotificationService.swift` with the template above.
-- Podfile NSE target block: auto-edit + announce.
+- Adding the Swift package to the NSE target: customer-driven (Xcode UI).
+- Removing old PushEngage pod lines from `ios/Podfile`: auto-edit + announce.
 
 ## Next
 

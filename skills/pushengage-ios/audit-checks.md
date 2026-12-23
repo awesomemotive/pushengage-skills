@@ -92,9 +92,9 @@ Don't read further than this. The audit is bounded.
 ## Check IOS-AUDIT-08 — Version pin loose (XP-BP-06)
 
 **Read:** Podfile / Package.swift / `project.pbxproj` (`XCRemoteSwiftPackageReference` → `requirement`) / `Package.resolved`.
-**Pattern:** CocoaPods: `PushEngage` OR `PushEngageExtension` dep using `~>`, `^`, or no version (both pods must be pinned exactly). SPM: a `branch` / `revision` requirement, or a lower bound below `1.2.0`. **Not a finding:** SPM `upToNextMajorVersion` / `from: "1.2.0"` (the SDK's documented rule) or an exact `1.2.0`.
+**Pattern:** CocoaPods: `PushEngage` OR `PushEngageExtension` dep using `~>`, `^`, or no version (both pods must be pinned exactly). SPM: a `branch` / `revision` requirement, or a lower bound below `1.2.0`, or a `Package.resolved` version below `1.3.0`. **Not a finding:** SPM `upToNextMajorVersion` / `from: "1.2.0"` or later (the SDK's documented rule) that resolves to `1.3.0`+, or an exact `1.3.0`.
 **Category:** Worth fixing.
-**Fix:** CocoaPods → pin both pods exactly to `1.1.0` (the last pod). SPM → Up to Next Major Version from `1.2.0`. See `version-matrix.md`.
+**Fix:** CocoaPods → pin both pods exactly to `1.1.0` (the last pod). SPM → Up to Next Major Version from `1.3.0`, then File → Packages → Update to Latest Package Versions. See `version-matrix.md`.
 
 ## Check IOS-AUDIT-09 — `enableLogging = true` unconditional (XP-BP-07)
 
@@ -167,7 +167,7 @@ Don't read further than this. The audit is bounded.
 **Pattern:** (a) `pod 'PushEngage'` or `pod 'PushEngageExtension'` in any Podfile target AND the `pushengage-ios-sdk` package referenced by any target — including the split "app on SPM, extension on pods" case; or (b) `pod 'PushEngage'` / `pod 'PushEngageExtension'` pinned to `1.2.0` or higher.
 **Category:** Likely cause — (a) duplicate-symbol / module / ambiguous-type build errors; (b) `pod install` fails: no spec satisfies the requirement, because CocoaPods stops at `1.1.0`.
 **Reference:** KI-012, KI-013.
-**Fix:** (a) pick one channel for every target and remove PushEngage from the other completely (`install.md` → Migrating from CocoaPods to SPM). (b) either pin the pods to `1.1.0`, or migrate to SPM for `1.2.0`. In a Flutter or React Native app, remove the Swift package — the plugin supplies the SDK through CocoaPods.
+**Fix:** (a) pick one channel for every target and remove PushEngage from the other completely (`install.md` → Migrating from CocoaPods to SPM). (b) either pin the pods to `1.1.0`, or migrate to SPM for `1.2.0`+. In a Flutter or React Native app, remove the Swift package — the plugin supplies the SDK through CocoaPods.
 
 ---
 

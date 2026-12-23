@@ -147,7 +147,7 @@ iOS-specific rules. Cite by rule ID in audit findings and debugging output. Cros
 
 ## IOS-BP-17 — Deployment target ≥ iOS 15.0 with SDK `1.1.0`+
 
-**Rule:** Before bumping to `1.1.0` or `1.2.0`, confirm the app (and every extension target linking `PushEngageExtension`) has a deployment target of iOS 15.0 or higher. If the customer must keep iOS 12–14, they stay on `1.0.0` and don't get IAM — say so plainly.
+**Rule:** Before bumping to `1.1.0` or later, confirm the app (and every extension target linking `PushEngageExtension`) has a deployment target of iOS 15.0 or higher. If the customer must keep iOS 12–14, they stay on `1.0.0` and don't get IAM — say so plainly.
 
 **Why:** `1.1.0` raised the minimum from 12.0 to 15.0 on both pods ("the lowest version Xcode 27 builds for", per the changelog). A lower target fails at `pod install` ("`PushEngage (1.1.0)` … does not support `iOS <target>`") or at SPM resolution (KI-009). `1.2.0` keeps the same floor (`Package.swift`: `.iOS(.v15)`).
 
@@ -155,7 +155,7 @@ iOS-specific rules. Cite by rule ID in audit findings and debugging output. Cros
 
 ## IOS-BP-18 — One package manager for PushEngage; SPM for `1.2.0`+
 
-**Rule:** Install PushEngage in every target through exactly one package manager. New integrations use SPM (Up to Next Major from `1.2.0`). Apps that already have PushEngage on CocoaPods stay on `pod 'PushEngage', '1.1.0'` / `pod 'PushEngageExtension', '1.1.0'` unless the customer chooses to migrate.
+**Rule:** Install PushEngage in every target through exactly one package manager. New integrations use SPM (Up to Next Major from `1.3.0`). Apps that already have PushEngage on CocoaPods stay on `pod 'PushEngage', '1.1.0'` / `pod 'PushEngageExtension', '1.1.0'` unless the customer chooses to migrate.
 
 **Why:** CocoaPods trunk became permanently read-only on 2026-12-02, so `1.1.0` is the last pod and `1.2.0`+ ships only as a Swift package. Linking the pods and the package together (even split across app and extension targets) gives two copies of the `PushEngage` / `PushEngageExtension` modules — duplicate-symbol and module errors (KI-012).
 
