@@ -89,13 +89,16 @@ Note: `Application.onCreate` won't compile (no Activity context) — but custome
 **Category:** Worth fixing (Activity.onCreate path: works but users typically deny when asked before seeing value).
 **Fix:** move the call behind a user-driven moment (e.g. an "Enable notifications" button after onboarding).
 
-## Check ANDROID-AUDIT-07 — `enableLogging(true)` unconditional
+## Check ANDROID-AUDIT-07 — Verbose logging in release, or outdated `enableLogging`
 
 **Reference:** ANDROID-BP-06 / XP-BP-07.
-**Read:** all `.kt`/`.java` referencing `enableLogging(`.
-**Pattern:** `PushEngage.enableLogging(true)` NOT inside an `if (BuildConfig.DEBUG) { ... }` block (Kotlin) or `if (BuildConfig.DEBUG)` guard (Java).
-**Category:** Worth fixing (leaks verbose logs to production builds).
-**Fix:** wrap in `if (BuildConfig.DEBUG) { ... }`.
+**Read:** all `.kt`/`.java` referencing `enableLogging(` or `setLogLevel(`; the SDK version from `app/build.gradle*`.
+**Pattern and category:**
+- `setLogLevel(PELogLevel.VERBOSE)` (or `DEBUG`), or `enableLogging(true)`, NOT inside an `if (BuildConfig.DEBUG)` guard → **Worth fixing** (detailed logs in production builds).
+- SDK `1.2.0`+ with `enableLogging(false)` → **Worth fixing**: it restores the build default instead of silencing the SDK.
+- SDK `1.2.0`+ with a guarded `enableLogging(true)` → **Cosmetic**: deprecated, and DEBUG is already the default in debuggable builds.
+
+**Fix:** on `1.2.0`+, delete the call. Use `setLogLevel(PELogLevel.NONE)` for no output, and `setLogLevel(PELogLevel.VERBOSE)` inside `if (BuildConfig.DEBUG)` for full detail. On `<= 1.1.0`, wrap `enableLogging(true)` in `if (BuildConfig.DEBUG) { ... }`.
 
 ## Check ANDROID-AUDIT-08 — Loose SDK version pin
 
@@ -107,7 +110,7 @@ Note: `Application.onCreate` won't compile (no Activity context) — but custome
 - No version at all.
 
 **Category:** Worth fixing.
-**Fix:** pin exactly to the version in `version-matrix.md` (currently `1.1.0`). An exact `1.0.0` / `1.0.1` pin is not loose, but recommend moving it to `1.1.0` — additive, no install-step change, and it carries the fixes for KI-A010..KI-A013.
+**Fix:** pin exactly to the version in `version-matrix.md` (currently `1.2.0`). An exact `1.0.0` / `1.0.1` / `1.1.0` pin is not loose, but recommend moving it to `1.2.0` — no install-step change, and it carries the fixes for KI-A010..KI-A016. Mention the new logging defaults (ANDROID-BP-06), and check ANDROID-AUDIT-16 when a config error listener is set.
 
 ## Check ANDROID-AUDIT-09 — App ID UUID hardcoded
 
@@ -155,7 +158,7 @@ This check is a **heuristic** — collisions can also arise across different pac
 **Reference:** ANDROID-BP-16.
 **Read:** all `.kt`/`.java` referencing `setIAMCustomActionHandler(`.
 **Pattern:** every call site is inside an `Activity` subclass (or a Fragment / Composable) and none is inside the `Application` subclass.
-**Category:** Worth fixing (custom buttons on other screens log `No custom action handler set` and never reach the app).
+**Category:** Worth fixing (custom buttons on other screens log a missing-handler warning and never reach the app).
 **Fix:** move the registration to `Application.onCreate()` (before or after `Builder.build()`), route on `parameters["action"]` there (not `actionId`). Quote `in-app-messaging.md`.
 
 ## Check ANDROID-AUDIT-14 — Internal IAM API or unnecessary forwarding
@@ -174,6 +177,14 @@ This check is a **heuristic** — collisions can also arise across different pac
 **Category:** Likely cause (compile error — `IAMCustomActionHandler` is not a `fun interface`).
 **Fix:** replace with `object : IAMCustomActionHandler { override fun onCustomAction(actionId: String, parameters: Map<String, Any>) { … } }`. Java lambdas are unaffected.
 
+## Check ANDROID-AUDIT-16 — Config error listener assumes Firebase-only errors
+
+**Reference:** ANDROID-BP-15.
+**Read:** all `.kt`/`.java` referencing `setFcmConfigErrorListener(`; the SDK version from `app/build.gradle*`.
+**Pattern:** SDK `1.2.0`+ AND the callback treats every call as a Firebase problem (no check of the error code), or matches on the message text.
+**Category:** Worth fixing (App ID, server-rejection and setup errors are misreported as Firebase errors).
+**Fix:** branch on the code: 5001–5004 are Firebase; the rest are in `version-matrix.md` → "Integration error codes".
+
 ---
 
 ## Output formatting (when invoked from debug flow)
@@ -186,7 +197,7 @@ Group findings by category:
 2. [ANDROID-BP-01] Plain Activity base — app/src/main/java/com/example/MainActivity.kt:12
 
 **Worth fixing** (X findings):
-1. [ANDROID-BP-06] enableLogging unconditional — app/src/main/java/com/example/PEApplication.kt:18
+1. [ANDROID-BP-06] Verbose logging in release builds — app/src/main/java/com/example/PEApplication.kt:18
 
 **Cosmetic** (X findings):
 1. [XP-BP-01] App ID hardcoded — app/src/main/java/com/example/PEApplication.kt:15

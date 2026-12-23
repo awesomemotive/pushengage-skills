@@ -69,34 +69,28 @@ PushEngage SDK logs are minimal compared to, e.g., Firebase Messaging. If the cu
 
 ## How to enable verbose logs (Android)
 
-In `Application.onCreate()`, gated by `BuildConfig.DEBUG`. This snippet only flips the logging flag — for SDK init (the Builder pattern) see `pushengage-android/init-code.md`.
+**SDK `1.2.0`+ needs no code change.** Debuggable builds log at DEBUG by default; release builds print warnings and errors only. To see more on any build, including release:
+
+```bash
+adb shell setprop log.tag.PushEngage VERBOSE
+```
+
+Then restart the app. In code, `PushEngage.setLogLevel(PELogLevel.VERBOSE)` does the same and wins over `setprop` (so does an existing `enableLogging(true)`, which pins DEBUG); call it before `PushEngage.Builder()` so init is logged, gate it with `BuildConfig.DEBUG`, and remove it afterwards. VERBOSE prints request/response headers and bodies, including custom attribute values. `setLogLevel(PELogLevel.NONE)` silences everything: if the customer sees no PushEngage lines at all, grep for it, and for `setLogHandler(...)`, which sends the lines to the app's own logger instead of logcat.
+
+**SDK `1.1.0` and older** print nothing until logging is on. In `Application.onCreate()`, before the `PushEngage.Builder()` call while debugging:
 
 ```kotlin
-class MyApp : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        if (BuildConfig.DEBUG) {
-            PushEngage.enableLogging(true)
-        }
-        // ... then the canonical Builder() init from init-code.md ...
-    }
-}
-```
-
-Java equivalent:
-
-```java
 if (BuildConfig.DEBUG) {
-    PushEngage.enableLogging(true);
+    PushEngage.enableLogging(true)
 }
 ```
 
-For debug sessions, call `enableLogging` **before** the `PushEngage.Builder()` init call so the init path itself is logged. The canonical init order in `init-code.md` (init → enableLogging) is correct for production; flip the order temporarily during debugging.
+`enableLogging` is deprecated from `1.2.0`: `true` means DEBUG, `false` means the build default, not silence.
 
 ## Where Android logs appear
 
 - `adb logcat` from a terminal connected to the device or emulator.
-- Filter to PushEngage's tag: `adb logcat -s PushEngage` (single tag).
+- Filter to PushEngage's tag: `adb logcat -s PushEngage` (single tag; from `1.2.0` it includes HTTP lines, and each line starts with its area: `[SYNC]`, `[FCM]`, `[SUBSCRIBE]`, `[NETWORK]`, `[IAM]`…).
 - Or filter to PushEngage + Firebase Messaging together: `adb logcat -s PushEngage:V FirebaseMessaging:V`.
 - Android Studio → Logcat tab also works; set the filter to `tag:PushEngage`.
 
@@ -104,9 +98,31 @@ If `adb` is not on PATH, it lives at `~/Library/Android/sdk/platform-tools/adb` 
 
 ## Key Android log markers
 
+### Read these first (SDK ≥ 1.2.0)
+
+**`[PE-nnnn]` errors.** Each is three lines: what happened, `Fix:` and `Docs:`. Follow the `Fix:` line. Each prints once per launch, so restart the app before looking.
+
+| Code | Meaning |
+|---|---|
+| 1001 / 1002 / 1004 | App ID missing / a placeholder / has characters no App ID has |
+| 1003 | A PushEngage API was called before `Builder.build()`; the call was ignored |
+| 2001 / 2005 | App ID not found / sync rejected by PushEngage |
+| 2002 | The site is not active |
+| 2003 | Subscriber registration rejected |
+| 2004 | PushEngage unreachable after all retries (network) |
+| 3001 / 3002 | Notification permission not granted / notifications turned off (DEBUG only in release builds) |
+| 3003 | Google Play services unavailable (DEBUG only in release builds) |
+| 3004 | Another `FirebaseMessagingService` receives the pushes instead of PushEngage's |
+| 5001 / 5002 / 5004 | Sender ID / Firebase project / both don't match the dashboard |
+| 5003 | Firebase rejected the app's `google-services.json` or API key |
+
+**`Setup check (SDK x.y.z):`** a checklist printed once per launch at DEBUG: App ID, Firebase configured, FCM token, Notifications enabled, Site status, Subscribed, Sync. `✘` marks what is wrong, `•` what isn't known yet. It can take up to 30 seconds to appear. Ask for this block before anything else.
+
+The markers below still help for older SDKs and finer detail.
+
 ### "FCM token received"
 
-On first registration the SDK logs the raw token by itself under tag `PushEngage` (a long bare base64-ish line — `Log.d(TAG, token)`). On a token refresh it logs `onNewToken: upgrading subscriber with new FCM token: <token>`. Failures log `Firebase token retrieval failed` or `FirebaseMessaging unavailable — google-services.json missing or invalid. Subscribe aborted.` If no token line **ever appears**:
+From `1.2.0` the token itself is never printed: look for `FCM token received`, the `FCM token` row of the setup check, or `onNewToken: upgrading subscriber with new FCM token` on a refresh. SDK `1.1.0` and older log the raw token by itself (a long bare base64-ish line) and append it to the `onNewToken` line. Failures log `Firebase token retrieval failed` or `FirebaseMessaging unavailable — google-services.json missing or invalid. Subscribe aborted.` If there is no sign of a token:
 
 - Device has no Google Play Services (bare AOSP emulator) — see diagnostic-tree.md Branch 1.5.1.
 - `google-services.json` missing / at wrong path — see KI-A006.
@@ -115,7 +131,7 @@ On first registration the SDK logs the raw token by itself under tag `PushEngage
 
 ### "Subscriber registered"
 
-The SDK logs subscribe **failures** explicitly (`Subscribe API failed with response code: …`, `Add subscriber failed`) and on the success path logs `Permission granted, automatically calling subscribe` (after `requestNotificationPermission`) or `Notification permission granted, calling add subscriber.` (after `subscribe(activity, …)`). With logging enabled, the HTTP traffic to `subscriber/add` is also logged by OkHttp under its own tag — include it in the filter: `adb logcat -s PushEngage:V okhttp.OkHttpClient:V`. If the FCM token line appears but the `subscriber/add` call fails or never fires:
+The SDK logs subscribe **failures** explicitly (`Subscribe API failed with response code: …`, `Add subscriber failed`) and on the success path logs `Permission granted, automatically calling subscribe` (after `requestNotificationPermission`) or `Notification permission granted, calling add subscriber.` (after `subscribe(activity, …)`). The HTTP traffic to `subscriber/add` is logged too: from `1.2.0` under the `PushEngage` tag with a `[NETWORK]` prefix (one line per request and response at DEBUG); on older SDKs by OkHttp under its own tag, so filter with `adb logcat -s PushEngage:V okhttp.OkHttpClient:V`. If there is a token but the `subscriber/add` call fails or never fires:
 
 - Wrong App ID UUID passed to `setAppId`.
 - Sender ID mismatch between Firebase Console and PushEngage dashboard (Branch 1.5.3).
@@ -123,29 +139,31 @@ The SDK logs subscribe **failures** explicitly (`Subscribe API failed with respo
 
 ### "Notification received"
 
-When a push arrives, `PEFirebaseMessagingService.onMessageReceived` logs `From: <sender>` and, for data payloads, `RemoteMessage data payload: …` under tag `PushEngage`. If the campaign shows "Delivered" on the dashboard but these lines never appear:
+When a push arrives, `PEFirebaseMessagingService.onMessageReceived` logs `From: <sender>` and, for data payloads, `RemoteMessage data payload: …` under tag `PushEngage` (from `1.2.0` only at VERBOSE). If the campaign shows "Delivered" on the dashboard but these lines never appear:
 
+- Another `FirebaseMessagingService` takes the message (PE-3004 on `1.2.0`+).
 - OEM background restriction killed the FCM service (KI-A003 / Branch 7).
 - App force-stopped by user (Android won't deliver FCM to force-stopped apps).
 - Battery optimization / Doze mode.
 
 ### In-app messaging (Android, SDK ≥ 1.0.0)
 
-All under tag `PushEngage` (lines are prefixed `PushEngage: `). Call `enableLogging(true)` **before** `Builder.build()` so IAM init is logged.
+All under tag `PushEngage` (prefixed `[IAM]` from `1.2.0`, `PushEngage: ` before). From `1.2.0` the `IAM Database Summary` and `Eligible message` lines need VERBOSE; on older SDKs call `enableLogging(true)` **before** `Builder.build()` so IAM init is logged.
 
-- `IAM Database Summary` — dump of synced campaigns at IAM init (counts, per-campaign trigger / position / display count / actions / HTML). Absent → nothing synced yet, or logging enabled after `build()`.
+- `IAM Database Summary` — dump of synced campaigns at IAM init (counts, per-campaign trigger / position / display count / actions / HTML). Absent → nothing synced yet, or the log level was raised too late or not far enough.
 - `Found N eligible messages for: <event>` / `No messages found for trigger: <event>` — result of a `triggerIAMEvent` (or the app-open evaluation). `No messages found` with a campaign you expect → trigger name mismatch or the campaign isn't synced.
 - `Eligible message: <id>, priority: N` — a campaign passed date window, frequency and audience and was queued.
-- `Setting up auto-dismiss for N seconds` — the message was presented.
+- `Setting up auto-dismiss for N seconds` (`1.2.0`+: `appeared; auto-dismiss in N seconds`, VERBOSE) — the message was presented.
 - `IAM subscriber state applied: N segment(s)…` — subscriber-data audience rules are now evaluable (device is a push subscriber).
-- `No custom action handler set` — a `custom` button was tapped with no `setIAMCustomActionHandler` registered (ANDROID-BP-16).
+- `No custom action handler set` (`1.2.0`+: `An in-app message button with a custom action was tapped … but no handler is set`) — a `custom` button was tapped with no `setIAMCustomActionHandler` registered (ANDROID-BP-16).
 - WorkManager scheduling failure lines → periodic 6 h sync unavailable (host disabled WorkManager's default initializer); sync still runs on app open.
 
 ## What NOT to share (Android)
 
 When asking the customer to paste `adb logcat` output, instruct them to redact:
 
-- **FCM device token** (long base64-ish string, ~150+ chars). Treat as a credential.
+- **FCM device token** (long base64-ish string, ~150+ chars; SDK `1.1.0` and older only — `1.2.0`+ never logs it). Treat as a credential.
+- Attribute values and request bodies in VERBOSE output (`1.2.0`+ masks tokens, IDs, emails and the standard personal fields, but not custom attribute names).
 - **App ID UUID** (less sensitive, but redact by habit).
 - **Service Account JSON** contents if any line dumps them — these are private keys; never paste in chat.
 - Any `Authorization:` header values, OAuth tokens, or other secrets if visible in HTTP debug lines.
@@ -172,6 +190,8 @@ void main() {
 
 This toggles BOTH the Dart-side `DebugLogger` (which `print`s to `flutter logs` / `flutter run` console) and the native logging on each platform via the method channel.
 
+Plugin `1.2.0`+ on Android: native lines print without this (see the Android section), `PushEngage.setLogLevel(PushEngageLogLevel.verbose)` raises the level, and `setLogHandler` moves native lines out of logcat into Dart. Both return `false` on iOS. `onFcmConfigError` also delivers the `[PE-nnnn]` configuration errors. Subscribe to it, and call `setLogHandler`, in the root widget's `initState` right after `deepLinkStream.listen(...)`, not in `main()`: the first use of any of them makes the plugin send everything it has queued, and a deep link or error with no listener yet is lost (FLUTTER-BP-02).
+
 ## Where Flutter logs appear
 
 - **Dart-side logs:** Flutter's normal log streams.
@@ -193,7 +213,7 @@ If `App Id set successfully` never appears (and logging was enabled before the c
 
 Dart-side `DebugLogger.log` confirmation that `setAppId`'s method-channel call returned without throwing. Look in the Dart console.
 
-If you see `Failed to set AppId: <message>` instead — the native side rejected the App ID. Typically malformed UUID, empty string, or a corrupted/uninitialized native plugin (rare; usually a `pod install` skip on iOS — see KI-F005).
+If you see `Failed to set AppId: <message>` instead — the native side rejected the App ID. Typically malformed UUID, empty string, or a corrupted/uninitialized native plugin (rare; usually the iOS packages weren't resolved — see KI-F005).
 
 ### "Data from deeplink: <map>"
 
@@ -232,7 +252,7 @@ PushEngage.setAppId('...');
 AppRegistry.registerComponent(appName, () => App);
 ```
 
-This toggles the **native** SDK logging on each platform via the Turbo Module bridge. The RN module itself has no JS-side logger — all SDK diagnostic output appears in the native logs (Xcode console / logcat), not in Metro.
+This toggles the **native** SDK logging on each platform via the Turbo Module bridge. Plugin `1.2.0`+ on Android: native lines print without this, `PushEngage.setLogLevel('verbose')` raises the level, and `setLogHandler` moves native lines out of logcat into JS (both resolve `false` on iOS). `onFcmConfigError` also delivers the `[PE-nnnn]` configuration errors. The RN module itself has no JS-side logger — all SDK diagnostic output appears in the native logs (Xcode console / logcat), not in Metro.
 
 ## Where RN logs appear
 

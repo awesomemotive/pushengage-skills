@@ -80,17 +80,18 @@ If the customer is on Android, run these checks in order before falling through 
 
 #### 1.5.2 — FCM token registration in verbose logs
 
-Ask the customer to call `PushEngage.enableLogging(true)` in `Application.onCreate()` (gated by `BuildConfig.DEBUG`) and reproduce. See `log-readers.md` → Android section.
+**SDK `1.2.0`+:** no code change needed. Run a debug build with `adb logcat -s PushEngage`, restart the app, and read the `[PE-nnnn]` errors and the `Setup check` block (`log-readers.md` → Android section). They name the failing step and the fix; follow them and skip the rest of 1.5 unless everything is `✔`.
 
-- Run `adb logcat -s PushEngage` and look for the FCM token line.
-- **No FCM token line** → device never registered with FCM. Likely causes: no Play Services (see 1.5.1), wrong `google-services.json` (see 1.5.4), network blocked.
-- **FCM token present but no "Subscriber registered" line** → token captured but `/subscribe` call failed. Re-check App ID UUID and Sender ID (1.5.3).
+**Older SDKs:** ask the customer to call `PushEngage.enableLogging(true)` in `Application.onCreate()` (gated by `BuildConfig.DEBUG`), reproduce, and look for the FCM token line.
+
+- **No FCM token** → device never registered with FCM. Likely causes: no Play Services (see 1.5.1), wrong `google-services.json` (see 1.5.4), network blocked.
+- **FCM token present but not subscribed** → the `subscriber/add` call failed. Re-check App ID UUID and Sender ID (1.5.3).
 
 #### 1.5.3 — Sender ID match between Firebase Console and PushEngage dashboard
 
 - In Firebase Console → Project settings → Cloud Messaging → note the **Sender ID** (numeric).
 - In PushEngage dashboard → Site Settings → Installation → Android SDK → note the configured Sender ID / FCM Server Key fingerprint.
-- They MUST match. Mismatch → FCM registers the device against a different project; PushEngage's server can't push to it.
+- They MUST match (`1.2.0`+ prints PE-5001, 5002 or 5004 when they don't). Mismatch → FCM registers the device against a different project; PushEngage's server can't push to it.
 
 #### 1.5.4 — `google-services.json` location and project match
 
@@ -101,16 +102,18 @@ Ask the customer to call `PushEngage.enableLogging(true)` in `Application.onCrea
 
 If the customer is on a Flutter project (detected via `pubspec.yaml` with a `flutter:` SDK block), run these checks in order. The 1.5 Android-native sub-branch and 1.2/1.3 iOS-native branches still apply to whichever platform is failing — these add Flutter-specific layers on top.
 
-#### 1.6.1 — Both `flutter pub get` AND `pod install` ran cleanly
+#### 1.6.1 — `flutter pub get` ran, and iOS uses Swift Package Manager
 
-The single most common Flutter integration mistake is running `flutter pub get` but forgetting `cd ios && pod install` afterwards (KI-F005). Ask the customer to re-run both:
+From plugin `1.2.0` the iOS SDK comes through Swift Package Manager only (KI-F005):
 
 ```bash
+flutter --version   # 3.41 or later for iOS
+flutter config --enable-swift-package-manager   # only needed on 3.41–3.43, or if it was turned off
 flutter pub get
-cd ios && pod install
+flutter build ios --debug --no-codesign
 ```
 
-If `pod install` errors out → see KI-F005 recovery steps (`pod repo update`, `pod deintegrate`).
+If `pod install` stops with "supports iOS through Swift Package Manager only", Swift Package Manager is off. Remove every PushEngage pod line from `ios/Podfile`. On plugin `1.1.0` or older the SDK comes from CocoaPods: run `cd ios && pod install` after `flutter pub get`.
 
 #### 1.6.2 — `setAppId` runs in `main()` before `runApp`
 
@@ -154,7 +157,7 @@ For RN projects (`package.json` with `react-native` dep). The 1.5 Android and 1.
 
 #### 1.7.1 — `npm install` + `cd ios && pod install` ran cleanly
 
-KI-RN005. Re-run both. If `pod install` errors → `pod repo update && pod install`, then `pod deintegrate && pod install`.
+KI-RN005. Re-run both. If `pod install` errors → `pod deintegrate && pod install`. On plugin `1.2.0`+ `pod install` adds the iOS SDK as a Swift package, which Xcode downloads from GitHub on the first build, so that build needs network access; the Podfile must have no PushEngage pod lines.
 
 #### 1.7.2 — Import has `@pushengage/` scope; `setAppId` in `index.js`; cross-platform App ID
 
@@ -197,6 +200,7 @@ Capture the raw `userInfo` from a failing notification and compare the campaign'
 
 ### 3.2 — URL doesn't open at all
 
+- Android `1.2.0`+: `intent:`, `content:`, `file:`, `javascript:` and `data:` links are never opened; the launch screen gets the URL in the `url` extra. Use an `https` link or the app's own scheme.
 - Check `PushEngageAutoHandleDeeplinkURL` in Info.plist (KI-004 / IOS-BP-11).
 - Check that `setNotificationOpenHandler` is registered (or that the flag is YES).
 
@@ -206,11 +210,11 @@ This is the customer's deep-link routing code. Hand the customer the `result.not
 
 ### 3.4 — (Flutter) Cold-boot deep link lost; warm taps work
 
-KI-F003 / FLUTTER-BP-02 / FLUTTER-AUDIT-12. `deepLinkStream.listen(...)` registered too late (downstream route's `initState`, post-auth, post-splash). Grep `lib/` for `deepLinkStream.listen`; if not in the root widget's `initState`, move it. Quote `pushengage-flutter/init-code.md` Section 1.
+KI-F003 / FLUTTER-BP-02 / FLUTTER-AUDIT-12. `deepLinkStream.listen(...)` registered too late (downstream route's `initState`, post-auth, post-splash). Grep `lib/` for `deepLinkStream.listen`; if not in the root widget's `initState`, move it. On plugin `1.2.0`+, `onNotificationOpened` also delivers the tap that launched the app, on both platforms. Quote `pushengage-flutter/init-code.md` Section 1.
 
 ### 3.5 — (React Native) Cold-boot deep link lost; warm taps work
 
-Same shape as 3.4. RN-AUDIT-12 / KI-RN003 / RN-BP-02. `onValueChanged(...)` registered too late (downstream screen's `useEffect`, post-auth, etc.). Grep `src/`, `App.tsx`, `index.tsx` for `onValueChanged`. Move to root component's `useEffect` with empty deps `[]`, return `() => subscription.remove()` (RN-BP-08). Quote `pushengage-react-native/init-code.md` Section 1.
+Same shape as 3.4. RN-AUDIT-12 / KI-RN003 / RN-BP-02. `onValueChanged(...)` registered too late (downstream screen's `useEffect`, post-auth, etc.). Grep `src/`, `App.tsx`, `index.tsx` for `onValueChanged`. Move to root component's `useEffect` with empty deps `[]`, return `() => subscription.remove()` (RN-BP-08). On plugin `1.2.0`+, `onNotificationOpened(...)` also delivers the tap that launched the app, on both platforms. Quote `pushengage-react-native/init-code.md` Section 1.
 
 ---
 
@@ -241,7 +245,7 @@ IOS-BP-13. Build Settings → User Script Sandboxing → No.
 
 ### 6.2 — Build error: `Application extensions are not allowed to import …`
 
-IOS-BP-12. Missing post-install hook in Podfile. Add it.
+The extension links the app module. Link `PushEngageExtension` to it instead, with `import PushEngageExtension` (KI-006 / IOS-AUDIT-15; Flutter: KI-F012; React Native: KI-RN011). The old post-install hook (IOS-BP-12) is only a fallback.
 
 ### 6.3 — Build error: `setIntialInfo` not found
 
@@ -304,7 +308,7 @@ IAM is a separate channel from push: it needs only the App ID, so none of Branch
 
 ### 8.1 — Does the installed SDK have IAM at all?
 
-- iOS `< 1.1.0`, Android `< 1.0.0`, Flutter `< 1.1.0`, RN `< 1.1.0` → no IAM API (`setIAMInsetsProvider` additionally needs iOS `1.2.0` / Android `1.1.0`). Upgrade per the spoke's `version-matrix.md`. Wrapper apps: check the resolved native versions in `Podfile.lock` / Gradle, not just the plugin pin.
+- iOS `< 1.1.0`, Android `< 1.0.0`, Flutter `< 1.1.0`, RN `< 1.1.0` → no IAM API (`setIAMInsetsProvider` additionally needs iOS `1.2.0` / Android `1.1.0`; the wrappers' `setInAppMessageInsets` needs plugin `1.2.0`). Upgrade per the spoke's `version-matrix.md`. Wrapper apps: check the resolved native versions in `Package.resolved` (plugin `1.2.0`+) or `Podfile.lock` (older) / Gradle, not just the plugin pin.
 - Symptom "`triggerIAMEvent` is not a function / no such method / no member" → this is the answer.
 
 ### 8.2 — Message never appears
@@ -321,13 +325,14 @@ Work down in order:
 8. **Trigger conditions typed wrongly?** A `string`-typed `greater than` never matches; numeric comparisons need a `number` condition. Malformed campaigns fail closed — the log says why.
 9. iOS only: `CoreData model not found in resource bundle` in the log → KI-011 (manual framework integration). `BGTaskSchedulerPermittedIdentifiers` error line → KI-010, harmless.
 
-If the log shows `Eligible message: <id>` (Android) / the iOS equivalent but nothing is visible → the host UI is covering it (Android: a full-screen `Dialog`/overlay added after the SDK's view; iOS: the SDK uses its own window above the app, so this is rare) — escalate with the log.
+If the log shows `Eligible message: <id>` (Android; VERBOSE only from `1.2.0`) / the iOS equivalent but nothing is visible → the host UI is covering it (Android: a full-screen `Dialog`/overlay added after the SDK's view; iOS: the SDK uses its own window above the app, so this is rare) — escalate with the log.
 
 ### 8.3 — Button does nothing
 
 - **Action type spelling** on the dashboard must be exactly `open_url`, `request_notification_permission`, `dismiss`, or `custom` (lowercase). Anything else is inert: no click, message stays. Only that button is affected.
 - **`open_url` with a non-http(s) URL** (custom scheme) is refused; the message still closes (KI-X001). Use a `custom` action.
 - **`custom` with no handler/listener** → click recorded, message closes, app never notified → 8.4.
+- **Custom HTML whose own script handles the tap** no longer runs from iOS `1.3.0` / Android `1.2.0` (KI-X002). Use dashboard-built buttons.
 - The HTML must call `PEBridge.handleAction('<key>')` with a key that exists in the campaign's actions map; an unknown key leaves the message up.
 
 ### 8.4 — Custom action never reaches the app

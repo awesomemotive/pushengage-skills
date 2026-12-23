@@ -9,18 +9,15 @@
 Same pattern as `nse-setup.md`:
 
 1. **File → New → Target → Notification Content Extension** in Xcode.
-2. **Product name:** `NotificationContentExtension` (match Podfile target block).
+2. **Product name:** `NotificationContentExtension`.
 3. **Bundle Identifier:** `<your-main-bundle>.NotificationContentExtension`.
 4. **Deployment target:** iOS 15.1 (override Xcode default of 10).
 5. **Don't activate scheme** when prompted.
-6. Add the NCE target to `ios/Podfile`:
-   ```ruby
-   target 'NotificationContentExtension' do
-     pod 'PushEngageExtension', '1.1.0'
-   end
-   ```
-   **NOT `pod 'PushEngage'`** — as of the 1.0.0 two-pod split, extension targets link the extension-safe `PushEngageExtension` pod. (RN-AUDIT-03.)
-7. Run `pod install` from `ios/`.
+6. Link the `PushEngageExtension` Swift package product to the NCE target:
+   - Package already in the project (added for the NSE): NCE target → General → Frameworks and Libraries → **+** → **PushEngageExtension**.
+   - Otherwise add it as in `nse-setup.md` step 11 (`https://github.com/awesomemotive/pushengage-ios-sdk.git`, **Exact Version** `1.3.0`), choosing the NCE target.
+
+   Never the `PushEngage` product, and no pod line in `ios/Podfile`. (RN-AUDIT-03.)
 
 ## Critical gotcha — `UNNotificationExtensionCategory`
 
@@ -60,13 +57,12 @@ If any one diverges, iOS silently falls back to the default. Mirror of `IOS-AUDI
 
 ## NCE source template
 
-For the full longer-form template (with `categoryIdentifier` guard, `getCustomUIPayLoad(for:)`, SwiftUI `UIHostingController` wiring), **defer to `../pushengage-ios/nce-setup.md`**. The template is identical to the native iOS case — RN project context doesn't change the NCE internals. As of the 1.0.0 two-pod split the NCE links the extension-safe pod, so the import is `import PushEngageExtension` and the payload call is `PushEngageExtension.getCustomUIPayLoad(for:)`.
+For the full longer-form template (with `categoryIdentifier` guard, `getCustomUIPayLoad(for:)`, SwiftUI `UIHostingController` wiring), **defer to `../pushengage-ios/nce-setup.md`**. The template is identical to the native iOS case — RN project context doesn't change the NCE internals. The NCE links the extension-safe product, so the import is `import PushEngageExtension` and the payload call is `PushEngageExtension.getCustomUIPayLoad(for:)`.
 
 ## Edit posture
 
-- Xcode UI work — customer-driven.
+- Xcode UI work (target, Swift package product) — customer-driven.
 - NCE `Info.plist` `UNNotificationExtensionCategory` — diff + confirm (critical correctness).
-- Podfile NCE target block — auto-edit + announce.
 
 ## Next
 

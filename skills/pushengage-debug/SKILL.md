@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with any agent that supports the Agent Skills (SKILL.md) standard, including Claude Code and Cowork. Needs filesystem read access and a shell to detect the project type; some steps fetch allowlisted documentation URLs.
 metadata:
   author: PushEngage
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # PushEngage — Diagnostic Skill
@@ -27,7 +27,7 @@ If audit returns findings categorized as **Likely cause**, propose fixes and sto
 
 ## Phase 2 — Known-issues match
 
-Read `known-issues.md`. Detect the customer's SDK version from their Podfile / Package.resolved / package.json / pubspec.lock. Match the version against the affected-range column — the platform's own rows plus the cross-platform rows (`KI-X…`), whose version column lists a bound per SDK. For any hit, present:
+Read `known-issues.md`. Detect the customer's SDK version from their Package.resolved / Podfile.lock / package-lock.json or yarn.lock / pubspec.lock / Gradle file. Match the version against the affected-range column — the platform's own rows plus the cross-platform rows (`KI-X…`), whose version column lists a bound per SDK. For any hit, present:
 
 - Symptom description.
 - Versions affected.

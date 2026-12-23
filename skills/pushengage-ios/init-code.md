@@ -190,6 +190,7 @@ SDK `1.2.0`+ (SPM):
 PushEngage.setNotificationOpenHandler { result in
     // result.notification.additionalData
     let action = result.notificationAction
+    // action.actionType: .opened = body tap, .taken = button tap (reliable from 1.3.0)
     // `url` is the tapped link; skip it if the SDK already opened it
     guard let url = action.url, !action.urlOpenedBySdk else { return }
     // navigate based on url

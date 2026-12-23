@@ -1,14 +1,14 @@
 # Flutter — In-App Messaging (IAM)
 
-Available from `pushengage_flutter_sdk` **`1.1.0`** (the pinned baseline in `version-matrix.md`; transitive natives iOS `PushEngage 1.1.0` / Android `1.0.0`). Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than Dart code.
+Available from `pushengage_flutter_sdk` **`1.1.0`**; `setInAppMessageInsets` needs `1.2.0`, the pinned baseline in `version-matrix.md`. Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than Dart code.
 
 ## What IAM needs in a Flutter app
 
 | Item | Required? | Notes |
 |---|---|---|
-| `pushengage_flutter_sdk: ^1.1.0` + `flutter pub get` + `cd ios && pod install` | Yes | `1.0.0` has no IAM API (`triggerIAMEvent` → "no such method"). |
-| Flutter SDK `>=3.22.2` | Yes | Every plugin version requires Dart `>=3.4.3` (ships with Flutter `3.22.2`); on an older Flutter `flutter pub get` fails version solving whatever version is pinned (KI-F015 / FLUTTER-AUDIT-16 / FLUTTER-BP-13). Upgrading Flutter is the customer's decision. |
-| `platform :ios, '15.0'` in `ios/Podfile` (and the `Runner` deployment target) | Yes (iOS) | The plugin and the transitive `PushEngage 1.1.0` pod require iOS 15.0; anything lower fails at `pod install` (KI-F013 / FLUTTER-AUDIT-15 / FLUTTER-BP-12). Apps that must keep iOS 12–14 pin the plugin to exactly `1.0.0` (not `^1.0.0`) and go without IAM. |
+| `pushengage_flutter_sdk: ^1.2.0` + `flutter pub get` (iOS: `install.md` Step 3) | Yes | `1.0.0` has no IAM API (`triggerIAMEvent` → "no such method"). |
+| Flutter SDK `>=3.22.2`; `3.41`+ with Swift Package Manager for iOS | Yes | iOS: FLUTTER-BP-14 / KI-F017. Every plugin version requires Dart `>=3.4.3` (ships with Flutter `3.22.2`); on an older Flutter `flutter pub get` fails version solving whatever version is pinned (KI-F015 / FLUTTER-AUDIT-16 / FLUTTER-BP-13). Upgrading Flutter is the customer's decision. |
+| `Runner` deployment target iOS 15.0 | Yes (iOS) | The plugin and the iOS SDK require iOS 15.0; anything lower fails the iOS build (KI-F013 / FLUTTER-AUDIT-15 / FLUTTER-BP-12). Apps that must keep iOS 12–14 pin the plugin to exactly `1.0.0` (not `^1.0.0`) and go without IAM. |
 | `PushEngage.setAppId(...)` in `main()` | Yes (already part of push) | IAM syncs as soon as the App ID is set. No push subscription, no permission. |
 | Android: manifest / `MainActivity` / `Application` changes | No | None. The plugin hands the already-resumed activity to the SDK itself. Do NOT forward `onRequestPermissionsResult`. |
 | iOS: `AppDelegate.swift` changes | No | The plugin registers the native custom-action handler itself. Don't call `setIAMCustomActionHandler` from Swift — it would overwrite the plugin's handler and the Dart stream would go silent. |
@@ -16,7 +16,7 @@ Available from `pushengage_flutter_sdk` **`1.1.0`** (the pinned baseline in `ver
 
 ## API
 
-Two members plus one model, all exported from the package barrel (`import 'package:pushengage_flutter_sdk/pushengage_flutter_sdk.dart';`).
+Three members plus one model, all exported from the package barrel (`import 'package:pushengage_flutter_sdk/pushengage_flutter_sdk.dart';`).
 
 ### `triggerIAMEvent` — report a custom trigger event
 
@@ -80,28 +80,41 @@ class _MyAppState extends State<MyApp> {
 - Only `custom` buttons arrive here. `open_url` (http/https only, opened externally — KI-X001), `dismiss`, and `request_notification_permission` are handled natively. A `url` parameter on a `custom` action is **not** opened for you — for in-app navigation, put the route in a parameter and navigate here (XP-BP-09). IAM taps never arrive on `deepLinkStream`.
 - Nothing listening → the tap still counts as a click and the message still closes.
 
+### `setInAppMessageInsets` — keep banners clear of your navigation
+
+```dart
+final res = await PushEngage.setInAppMessageInsets(bottom: 56);
+// res.data == true when the insets were applied
+```
+
+- Signature: `static Future<PushEngageResult<bool>> setInAppMessageInsets({double top = 0, double bottom = 0})` — logical pixels, added on top of the safe area and the SDK's standard margin.
+- `top` applies to top banners, `bottom` to bottom banners. Center and full-screen messages are not affected.
+- The values stay until the next call, so update them when the layout changes (a screen with a tab bar opens or closes). `0` for both restores the default.
+- Only needed when a banner covers the app's own tab bar or toolbar; skip it otherwise. Don't set `setIAMInsetsProvider` from native code as well — this call replaces it.
+
 ## Verification
 
 1. Customer creates and publishes an **app-open** campaign (with a Dismiss button) on the dashboard for the platform's site (one site per platform — the App ID passed to `setAppId` decides which campaigns sync).
 2. Run a debug build with `PushEngage.enableLogging(true)` (kDebugMode-gated). iOS simulator is fine — IAM does not need APNs; Android emulator without Play Services is fine too.
 3. **Force-quit and relaunch** (app-open fires once per process).
 4. The message appears; Dismiss closes it.
-5. For a custom-trigger campaign: call `triggerIAMEvent('<exact dashboard event>')` from a debug button; the Dart log shows the `PushEngage#triggerIAMEvent` method-channel marker and the native logs show the eligibility lines.
+5. For a custom-trigger campaign: call `triggerIAMEvent('<exact dashboard event>')` from a debug button; the native logs show the eligibility lines (the plugin itself logs nothing for this call).
 
 If nothing appears → run `audit-checks.md` (FLUTTER-AUDIT-14/15), then `../pushengage-debug/diagnostic-tree.md` Branch 8 with the native rejection lines (`../pushengage-debug/log-readers.md` → In-App Messaging).
 
 ## Flutter gotchas
 
 - **Two sites, two campaign sets.** A cross-platform app has separate iOS and Android sites; a campaign published on one does not show on the other platform.
-- **`^1.1.0` is the floor.** On `^1.0.0` the pub resolver may keep `1.0.0` and `triggerIAMEvent` is a missing method (FLUTTER-AUDIT-01).
-- **`pod install` after the bump**, as always (FLUTTER-BP-09) — and raise the Podfile platform to 15.0 first, or `pod install` itself fails.
+- **`1.1.0` is the floor.** If `pubspec.lock` still holds `1.0.0`, `triggerIAMEvent` is a missing method (FLUTTER-AUDIT-01).
+- **Build with Flutter once after the bump** before opening Xcode (FLUTTER-BP-09), with the deployment target already at 15.0.
+- **Campaign HTML can't run its own JavaScript**, submit forms or load `http` images. Messages built in the dashboard editor are not affected.
 - **Success ≠ shown.** Treat `isSuccess` as "event accepted"; whether a message displays depends on sync, trigger match, date window, cap and audience.
 - **App-open fires once per process**, on both platforms.
 - **Subscriber-data audience rules** need a push subscription; device-data rules work everywhere.
 
 ## Edit posture
 
-- `pubspec.yaml`, `ios/Podfile` (platform line), `ios/Runner/Info.plist` — auto-edit + announce.
+- `pubspec.yaml`, `ios/Podfile` (platform line, if present), `ios/Runner/Info.plist` — auto-edit + announce.
 - Background fetch capability on `Runner` — customer-driven (Xcode UI).
-- `lib/main.dart` / root widget (stream subscription) and `triggerIAMEvent` call sites — diff + confirm.
+- `lib/main.dart` / root widget (stream subscription), `triggerIAMEvent` and `setInAppMessageInsets` call sites — diff + confirm.
 - Do NOT touch `AppDelegate.swift`, `MainActivity.kt`, or `AndroidManifest.xml` for IAM.

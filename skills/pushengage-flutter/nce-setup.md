@@ -9,18 +9,12 @@
 Same pattern as `nse-setup.md`:
 
 1. **File → New → Target → Notification Content Extension** in Xcode.
-2. **Product name:** `NotificationContentExtension` (or match the Podfile target block name).
+2. **Product name:** `NotificationContentExtension`.
 3. **Bundle Identifier:** `<your-main-bundle>.NotificationContentExtension`.
 4. **Deployment target:** iOS 15 (override Xcode default of 10).
 5. **Don't activate scheme.**
-6. Add the NCE target to `ios/Podfile`:
-   ```ruby
-   target 'NotificationContentExtension' do
-     use_frameworks!
-     pod 'PushEngageExtension', '1.1.0'
-   end
-   ```
-7. Run `pod install` from `ios/`.
+6. Link the iOS SDK to the NCE target. If the package is already in the project (from the NSE), select the NCE target → **General** → **Frameworks and Libraries** → **+** → **PushEngageExtension**. Otherwise add it as in `nse-setup.md` step 9: `https://github.com/awesomemotive/pushengage-ios-sdk.git`, **Exact Version** `1.3.0`, product **PushEngageExtension** only.
+7. Leave `ios/Podfile` alone: no PushEngage pod, no NCE target block.
 
 ## Critical gotcha — `UNNotificationExtensionCategory`
 
@@ -62,13 +56,13 @@ If any one diverges, iOS does exactly what's described above. Mirror of `IOS-AUD
 
 For the full longer-form template (with `categoryIdentifier` guard, `getCustomUIPayLoad(for:)`, and SwiftUI `UIHostingController` wiring), **defer to `../pushengage-ios/nce-setup.md`**. The template is identical to the native iOS case — the Flutter project context doesn't change the NCE's internals.
 
-> Under iOS SDK 1.0.0 the NCE imports `PushEngageExtension` and calls `PushEngageExtension.getCustomUIPayLoad(for:)` (NOT `PushEngage.getCustomUIPayLoad`) — the extension-safe pod, same as the NSE. The long-form `../pushengage-ios/nce-setup.md` template must be kept in sync with this prefix in the same SDK cycle, or this note will diverge from the file it points to.
+> The NCE imports `PushEngageExtension` and calls `PushEngageExtension.getCustomUIPayLoad(for:)` (NOT `PushEngage.getCustomUIPayLoad`) — the extension-safe product, same as the NSE. The long-form `../pushengage-ios/nce-setup.md` template must be kept in sync with this prefix in the same SDK cycle, or this note will diverge from the file it points to.
 
 ## Edit posture
 
 - Xcode UI work — customer-driven.
 - NCE Info.plist `UNNotificationExtensionCategory` — diff + confirm (it's a critical-correctness setting).
-- Podfile NCE target block — auto-edit + announce.
+- Adding the Swift package product — customer-driven (Xcode UI).
 
 ## Next
 

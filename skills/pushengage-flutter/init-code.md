@@ -21,7 +21,7 @@ void main() {
     Platform.isIOS ? '<IOS_APP_ID_UUID>' : '<ANDROID_APP_ID_UUID>',
   );
 
-  // Debug logging — wrap in kDebugMode (FLUTTER-BP-05).
+  // Debug logging: Dart side + iOS (Android logs in debug builds anyway). FLUTTER-BP-05.
   if (kDebugMode) {
     PushEngage.enableLogging(true);
   }
@@ -81,9 +81,10 @@ class _MyAppState extends State<MyApp> {
 
 **Critical rules:**
 
-1. Register the listener in the ROOT widget's `initState`, NOT in a downstream route's `initState`, NOT after auth, NOT inside a `FutureBuilder`. The native side buffers incoming deep links until the first access of `deepLinkStream` signals Dart is ready, then drains the queue into the stream — so the `.listen(...)` must be attached at that first access (as in the snippet: the getter and `.listen` run together). Registering late risks the drain firing into a broadcast stream with no listener yet, and the native buffer is capped (oldest events dropped past 32, both platforms). On iOS, a cold-boot (force-quit) tap is never delivered on this stream at all — it lands in `getInitialNotification()` (below). (FLUTTER-BP-02 / KI-F003.)
+1. Register the listener in the ROOT widget's `initState`, NOT in a downstream route's `initState`, NOT after auth, NOT inside a `FutureBuilder`. The native side buffers incoming deep links until the first access of `deepLinkStream` signals Dart is ready, then drains the queue into the stream — so the `.listen(...)` must be attached at that first access (as in the snippet: the getter and `.listen` run together). Using another PushEngage stream or `setLogHandler` earlier (for example in `main()`) triggers the same drain, so attach those here too, after this listener. Registering late risks the drain firing into a broadcast stream with no listener yet, and the native buffer is capped (oldest events dropped past 32, both platforms). On iOS, a cold-boot (force-quit) tap is never delivered on this stream at all — it lands in `getInitialNotification()` (below). (FLUTTER-BP-02 / KI-F003.)
 2. Cancel the subscription in `dispose()` (FLUTTER-BP-08) — avoids accumulating listeners across hot reloads.
 3. Don't pre-empt routing in this file; just capture the URL and dispatch into the customer's existing router.
+4. Keep the `url == null` check: a tap on a notification without a link arrives with `deepLink: null`. `data['data']` is a `Map` or `null`.
 
 ### Cold-boot recovery — `getInitialNotification()`
 
@@ -97,6 +98,28 @@ if (res.isSuccess && res.data != null) {
 ```
 
 This is the Flutter analog of the iOS-native cold-boot fix; it materially mitigates the cold-boot tap loss on iOS (KI-F003). Warm-tap timing and Android still rely on early listener registration (FLUTTER-BP-02), so keep the `deepLinkStream.listen` call too — `getInitialNotification()` complements it, it does not replace it.
+
+### Every tap — `onNotificationOpened` (optional, plugin ≥ 1.2.0)
+
+Use it when the app needs to know about **every** tap: which button was tapped, taps with no link, or links the SDK opened itself. It works the same on both platforms and keeps up to 32 taps that arrive before the first listener, including the one that launched the app.
+
+```dart
+_openedSub = PushEngage.onNotificationOpened.listen((opened) {
+  // opened.actionType: NotificationActionType.opened (body) or .taken (button; see opened.actionId)
+  final url = opened.url;
+  if (url != null && !opened.urlOpenedBySdk) {
+    _handleDeepLink(Uri.parse(url));
+  }
+});
+```
+
+Declare `_openedSub` as a `StreamSubscription<NotificationOpened>`, listen in the root widget's `initState`, and cancel it in `dispose()`.
+
+**Route from one place only.** The same tap can also reach `deepLinkStream` or `getInitialNotification()`. If you navigate from `onNotificationOpened`, don't navigate from the other two, or the screen opens twice. Don't migrate a working `deepLinkStream` setup unless the customer needs what this adds.
+
+### Integration errors — `onFcmConfigError` (optional, Android)
+
+From plugin `1.2.0` this stream carries every integration error the Android SDK reports, not only Firebase ones, so check `code` first (`version-matrix.md` → `FcmConfigError`). Listen in the root widget's `initState` next to `deepLinkStream`: an error that arrives with no listener is lost. In code written for an earlier version, look for a listener that treats every event as a Firebase misconfiguration.
 
 ## 2. iOS — `ios/Runner/AppDelegate.swift` (swizzling mode, default)
 
@@ -149,7 +172,7 @@ import PushEngage
 
 ### UIScene life cycle (Flutter 3.35+ / iOS 27 SDK)
 
-Apps built with the iOS 27 SDK use the UIScene life cycle (Info.plist `UIApplicationSceneManifest`), and Flutter then registers plugins via `pluginRegistrant` instead of `GeneratedPluginRegistrant.register(with: self)`. The SDK example app at `1.1.0` looks like this:
+Apps built with the iOS 27 SDK use the UIScene life cycle (Info.plist `UIApplicationSceneManifest`), and Flutter then registers plugins via `pluginRegistrant` instead of `GeneratedPluginRegistrant.register(with: self)`. The SDK example app looks like this:
 
 ```swift
 @main
@@ -173,7 +196,7 @@ Apps built with the iOS 27 SDK use the UIScene life cycle (Info.plist `UIApplica
 }
 ```
 
-Plugin `1.1.0` configures the native SDK as soon as it is registered, so **the PushEngage integration itself needs no change** either way; use whichever scaffold the customer's Flutter version generated and keep `swizzleInjection` in `init()`. Don't migrate a customer's app to UIScene as part of a PushEngage integration.
+The plugin (`1.1.0`+) configures the native SDK as soon as it is registered, so **the PushEngage integration itself needs no change** either way; use whichever scaffold the customer's Flutter version generated and keep `swizzleInjection` in `init()`. Don't migrate a customer's app to UIScene as part of a PushEngage integration.
 
 ### Manual (non-swizzling) mode
 
@@ -196,7 +219,7 @@ When Dart calls `PushEngage.setAppId(...)`, the method channel forwards the App 
 
 - `lib/main.dart` — **diff + confirm.** Entry-point code; bad edits break the app.
 - `ios/Runner/AppDelegate.swift` — **diff + confirm.** Same reason.
-- `ios/Podfile` — auto-edit + announce (covered in `install.md`).
+- `ios/Podfile`, if present — auto-edit + announce (covered in `install.md`).
 - `android/app/build.gradle`, `android/AndroidManifest.xml` — auto-edit + announce (covered in `install.md`).
 
 ## In-App Messaging (optional, plugin ≥ 1.1.0)
