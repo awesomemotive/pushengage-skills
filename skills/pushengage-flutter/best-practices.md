@@ -16,7 +16,7 @@ Flutter-specific rules. Cite by rule ID in audit findings and debugging output. 
 
 **Rule:** The `PushEngage.deepLinkStream.listen(...)` call must run inside the root widget's `initState()`, BEFORE any async startup work (auth check, splash, remote config, A/B fetch, deferred deep-link route resolution). Cancel the subscription in `dispose()`.
 
-**Why:** `deepLinkStream` is a broadcast stream, lazy-initialized on first access — that first access also signals native that Dart is ready, which drains the native event buffer into the stream. Events delivered to a broadcast stream with no listener are dropped, so the `.listen(...)` must happen at that first access (getter + listen together, as in `init-code.md`). Registering late also risks the capped native buffer dropping the oldest events (32, both platforms). On iOS, a cold-boot (force-quit) tap never reaches this stream — it's recovered via `getInitialNotification()`. Mirror of RN-BP-02.
+**Why:** `deepLinkStream` is a broadcast stream, lazy-initialized on first access — that first access also signals native that Dart is ready, which drains the native event buffer into the stream. Events delivered to a broadcast stream with no listener are dropped, so the `.listen(...)` must happen at that first access (getter + listen together, as in `init-code.md`). First use of any other PushEngage stream (`onFcmConfigError`, `onIAMCustomAction`, `onNotificationOpened`) or of `setLogHandler` sends the same signal, so don't use those before `deepLinkStream.listen(...)`: attach them together in the root `initState`. Only `onNotificationOpened` keeps events for a later listener. Registering late also risks the capped native buffer dropping the oldest events (32, both platforms). On iOS, a cold-boot (force-quit) tap never reaches this stream — it's recovered via `getInitialNotification()`. Mirror of RN-BP-02.
 
 **How to apply:** Audit check FLUTTER-AUDIT-12. Grep all Dart files for `deepLinkStream.listen(`. If the call appears in any widget that isn't the app root (the widget passed to `runApp`), flag with this rule ID and KI-F003. Also flag if the call is wrapped behind a `FutureBuilder`, `if (loaded) ...`, or post-auth route.
 
@@ -70,7 +70,7 @@ Flutter-specific rules. Cite by rule ID in audit findings and debugging output. 
 
 ## FLUTTER-BP-09 — Build with Flutter once after changing the plugin version, before opening Xcode
 
-**Rule:** Every time `pubspec.yaml`'s `pushengage_flutter_sdk` entry changes (added, version bumped), run `flutter pub get` and then `flutter build ios` or `flutter run` once before building from Xcode.
+**Rule:** Every time `pubspec.yaml`'s `pushengage_flutter_sdk` entry changes (added, version bumped), run `flutter pub get` and then `flutter build ios --config-only` (or a full Flutter build) once before building from Xcode. When upgrading an app that has an NSE/NCE from `1.1.0` or older, use `--config-only`: a full build fails until `PushEngageExtension` is linked to those targets.
 
 **Why:** `flutter pub get` only downloads the plugin. The Flutter build is what adds the plugin's Swift packages to the Xcode project; an Xcode build before that fails with `No such module 'PushEngage'`. (KI-F005.) Apps pinned to exactly `1.1.0` or `1.0.0` run `cd ios && pod install` instead.
 

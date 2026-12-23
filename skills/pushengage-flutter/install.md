@@ -171,15 +171,17 @@ platform :ios, '15.0'
 
 Don't create a Podfile for PushEngage. A Podfile without PushEngage lines is fine; leave the rest of it alone.
 
-### Step 3c — Remove PushEngage pods, then build once
+### Step 3c — Remove PushEngage pods, then let Flutter update the project
 
 If `ios/Podfile` has any `pod 'PushEngage'` or `pod 'PushEngageExtension'` line, in **any** target block, delete it. If that leaves an NSE/NCE target block empty, delete the block. Keeping a pod next to the Swift package links two copies of the same modules (KI-012 / FLUTTER-AUDIT-04 / FLUTTER-AUDIT-10).
 
-Then build once from the project root, so Flutter adds the plugin's Swift packages to the Xcode project:
+Then run this once from the project root, so Flutter adds the plugin's Swift packages to the Xcode project:
 
 ```bash
-flutter build ios --debug --no-codesign
+flutter build ios --config-only --debug --no-codesign
 ```
+
+`--config-only` updates the project without compiling. Don't run a full build yet if the app already has an NSE or NCE: with its pod gone, it fails with `No such module 'PushEngageExtension'` until the package is linked (`nse-setup.md` step 9).
 
 Do this before opening Xcode: until Flutter has done it, Xcode reports `No such module 'PushEngage'` (FLUTTER-BP-09 / KI-F005). Expect changes to `ios/Runner.xcodeproj` from Flutter itself; they belong in the commit.
 

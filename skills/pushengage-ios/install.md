@@ -12,7 +12,7 @@ Two package managers: **Swift Package Manager (SPM)** — the only channel for S
 | SPM packages only, no Podfile | SPM |
 | Neither (greenfield) | **SPM**, `1.3.0` |
 
-**Never mix the two for PushEngage.** Don't link PushEngage through CocoaPods for one target and SPM for another (e.g. app on SPM, NSE on CocoaPods), and don't keep the pods after adding the package. Two copies of the `PushEngage` / `PushEngageExtension` modules cause duplicate-symbol and module errors (KI-012). Flutter and React Native apps get the SDK through their plugin (CocoaPods `1.1.0`) — never add the Swift package there.
+**Never mix the two for PushEngage.** Don't link PushEngage through CocoaPods for one target and SPM for another (e.g. app on SPM, NSE on CocoaPods), and don't keep the pods after adding the package. Two copies of the `PushEngage` / `PushEngageExtension` modules cause duplicate-symbol and module errors (KI-012). Flutter and React Native apps get `PushEngage` through their plugin, so never add it to the app target there; follow the `install.md` and `nse-setup.md` of the `pushengage-flutter` or `pushengage-react-native` skill, not this file.
 
 ## SPM path (SDK `1.2.0`+)
 

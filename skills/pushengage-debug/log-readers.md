@@ -190,7 +190,7 @@ void main() {
 
 This toggles BOTH the Dart-side `DebugLogger` (which `print`s to `flutter logs` / `flutter run` console) and the native logging on each platform via the method channel.
 
-Plugin `1.2.0`+ on Android: native lines print without this (see the Android section), `PushEngage.setLogLevel(PushEngageLogLevel.verbose)` raises the level, and `setLogHandler` moves native lines out of logcat into Dart. Both return `false` on iOS. Subscribe to `onFcmConfigError` early: it also delivers the `[PE-nnnn]` configuration errors.
+Plugin `1.2.0`+ on Android: native lines print without this (see the Android section), `PushEngage.setLogLevel(PushEngageLogLevel.verbose)` raises the level, and `setLogHandler` moves native lines out of logcat into Dart. Both return `false` on iOS. `onFcmConfigError` also delivers the `[PE-nnnn]` configuration errors. Subscribe to it, and call `setLogHandler`, in the root widget's `initState` right after `deepLinkStream.listen(...)`, not in `main()`: the first use of any of them makes the plugin send everything it has queued, and a deep link or error with no listener yet is lost (FLUTTER-BP-02).
 
 ## Where Flutter logs appear
 

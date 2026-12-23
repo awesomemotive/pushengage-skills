@@ -81,7 +81,7 @@ class _MyAppState extends State<MyApp> {
 
 **Critical rules:**
 
-1. Register the listener in the ROOT widget's `initState`, NOT in a downstream route's `initState`, NOT after auth, NOT inside a `FutureBuilder`. The native side buffers incoming deep links until the first access of `deepLinkStream` signals Dart is ready, then drains the queue into the stream — so the `.listen(...)` must be attached at that first access (as in the snippet: the getter and `.listen` run together). Registering late risks the drain firing into a broadcast stream with no listener yet, and the native buffer is capped (oldest events dropped past 32, both platforms). On iOS, a cold-boot (force-quit) tap is never delivered on this stream at all — it lands in `getInitialNotification()` (below). (FLUTTER-BP-02 / KI-F003.)
+1. Register the listener in the ROOT widget's `initState`, NOT in a downstream route's `initState`, NOT after auth, NOT inside a `FutureBuilder`. The native side buffers incoming deep links until the first access of `deepLinkStream` signals Dart is ready, then drains the queue into the stream — so the `.listen(...)` must be attached at that first access (as in the snippet: the getter and `.listen` run together). Using another PushEngage stream or `setLogHandler` earlier (for example in `main()`) triggers the same drain, so attach those here too, after this listener. Registering late risks the drain firing into a broadcast stream with no listener yet, and the native buffer is capped (oldest events dropped past 32, both platforms). On iOS, a cold-boot (force-quit) tap is never delivered on this stream at all — it lands in `getInitialNotification()` (below). (FLUTTER-BP-02 / KI-F003.)
 2. Cancel the subscription in `dispose()` (FLUTTER-BP-08) — avoids accumulating listeners across hot reloads.
 3. Don't pre-empt routing in this file; just capture the URL and dispatch into the customer's existing router.
 4. Keep the `url == null` check: a tap on a notification without a link arrives with `deepLink: null`. `data['data']` is a `Map` or `null`.
@@ -119,7 +119,7 @@ Declare `_openedSub` as a `StreamSubscription<NotificationOpened>`, listen in th
 
 ### Integration errors — `onFcmConfigError` (optional, Android)
 
-From plugin `1.2.0` this stream carries every integration error the Android SDK reports, not only Firebase ones, so check `code` first (`version-matrix.md` → `FcmConfigError`). In code written for an earlier version, look for a listener that treats every event as a Firebase misconfiguration.
+From plugin `1.2.0` this stream carries every integration error the Android SDK reports, not only Firebase ones, so check `code` first (`version-matrix.md` → `FcmConfigError`). Listen in the root widget's `initState` next to `deepLinkStream`: an error that arrives with no listener is lost. In code written for an earlier version, look for a listener that treats every event as a Firebase misconfiguration.
 
 ## 2. iOS — `ios/Runner/AppDelegate.swift` (swizzling mode, default)
 

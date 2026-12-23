@@ -167,7 +167,7 @@ Don't read further than this. The audit is bounded.
 **Pattern:** (a) `pod 'PushEngage'` or `pod 'PushEngageExtension'` in any Podfile target AND the `pushengage-ios-sdk` package referenced by any target — including the split "app on SPM, extension on pods" case; or (b) `pod 'PushEngage'` / `pod 'PushEngageExtension'` pinned to `1.2.0` or higher.
 **Category:** Likely cause — (a) duplicate-symbol / module / ambiguous-type build errors; (b) `pod install` fails: no spec satisfies the requirement, because CocoaPods stops at `1.1.0`.
 **Reference:** KI-012, KI-013.
-**Fix:** (a) pick one channel for every target and remove PushEngage from the other completely (`install.md` → Migrating from CocoaPods to SPM). (b) either pin the pods to `1.1.0`, or migrate to SPM for `1.2.0`+. In a Flutter or React Native app, remove the Swift package — the plugin supplies the SDK through CocoaPods.
+**Fix:** (a) pick one channel for every target and remove PushEngage from the other completely (`install.md` → Migrating from CocoaPods to SPM). (b) either pin the pods to `1.1.0`, or migrate to SPM for `1.2.0`+. In a Flutter or React Native app on plugin `1.2.0`+, keep the Swift package: delete every PushEngage pod line, and link only `PushEngageExtension` (Exact Version `1.3.0`) to the NSE/NCE targets, nothing to the app target. On plugin `1.1.0` or older, remove the Swift package instead — those versions use the pods.
 
 ---
 

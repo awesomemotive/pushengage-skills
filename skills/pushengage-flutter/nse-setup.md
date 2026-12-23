@@ -13,7 +13,7 @@ Same target type as a native iOS app's NSE, but bundled inside the Flutter proje
 
 The NSE target must be created through Xcode's UI. **Do not edit `.pbxproj` programmatically** — that's fragile and error-prone. Walk the customer through these clicks.
 
-1. **Open the workspace** — `cd ios && open Runner.xcworkspace`. NOT `Runner.xcodeproj` — the workspace is what Flutter builds. Run the Flutter build in `install.md` Step 3c first, so the plugin's Swift packages are already in the project.
+1. **Open the workspace** — `cd ios && open Runner.xcworkspace`. NOT `Runner.xcodeproj` — the workspace is what Flutter builds. Run the `flutter build ios --config-only` command in `install.md` Step 3c first, so the plugin's Swift packages are already in the project.
 2. **File → New → Target...**
 3. Pick **Notification Service Extension**. Click Next.
 4. **Product name:** `NotificationServiceExtension`.

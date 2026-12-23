@@ -72,7 +72,7 @@ Read `install.md`. Apply:
 
 - `pubspec.yaml` — bump or add `pushengage_flutter_sdk: ^1.2.0`. Run `flutter pub get`.
 - Android: `android/settings.gradle(.kts)`, `android/build.gradle(.kts)` (**JitPack repository is required** — Kotlin DSL `maven { url = uri("https://jitpack.io") }`, Groovy `maven { url 'https://jitpack.io' }`), `android/app/build.gradle(.kts)`, `AndroidManifest.xml`, `google-services.json`.
-- iOS: Swift Package Manager on, Runner **Minimum Deployments** 15.0, `Info.plist`, any old PushEngage pod lines removed from `ios/Podfile`, then one `flutter build ios` so Flutter adds the Swift packages. No PushEngage pods.
+- iOS: Swift Package Manager on, Runner **Minimum Deployments** 15.0, `Info.plist`, any old PushEngage pod lines removed from `ios/Podfile`, then `flutter build ios --config-only` once so Flutter adds the Swift packages. No PushEngage pods.
 
 **Auto-edit + announce posture** for all config files: `pubspec.yaml`, `Podfile`, `android/build.gradle*`, `settings.gradle*`, `AndroidManifest.xml`, `Info.plist`. Show the diff, then apply.
 
