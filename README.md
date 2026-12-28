@@ -57,7 +57,7 @@ These connect the account tools without the skills. The server address is `https
 | OpenCode | Add `{ "mcp": { "pushengage": { "type": "remote", "url": "https://mcp.pushengage.com/mcp", "enabled": true } } }` to `opencode.json` |
 | Anything else | Any client that connects to a remote MCP server over HTTP with OAuth, such as Codex, Warp or Devin: add the address as a remote (HTTP) server in its settings |
 
-If a config file already has a `pushengage` entry that runs `npx @pushengage/mcp`, replace it: that package is deprecated. Step-by-step guides, with **Add to Cursor** and **Install in VS Code** buttons, are in the [PushEngage MCP server guide](https://www.pushengage.com/api/ai-agents#install).
+Step-by-step guides, with **Add to Cursor** and **Install in VS Code** buttons, are in the [PushEngage MCP server guide](https://www.pushengage.com/api/ai-agents#install).
 
 ### Other agents (skills only)
 
