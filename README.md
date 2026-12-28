@@ -8,9 +8,19 @@
 
 # PushEngage Agent Skills
 
-Helps an AI coding agent integrate and debug the [PushEngage](https://www.pushengage.com/) mobile SDK — push notifications **and in-app messaging** — across **iOS, Android, Flutter, and React Native**.
+Lets an AI agent work with [PushEngage](https://www.pushengage.com/) in two ways:
 
-The six skills follow the open [Agent Skills (`SKILL.md`) standard](https://agentskills.io/specification), so they work with **any agent that supports it** — Claude Code, Cowork, and other SKILL.md-compatible agents — while also shipping as an installable Claude Code plugin.
+- **Run your PushEngage account** through the hosted [PushEngage MCP server](https://www.pushengage.com/api/ai-agents#mcp-server): send and schedule push notifications, build segments and audience groups, read analytics, and manage site settings. You sign in through your browser; there is nothing to install.
+- **Integrate and debug the PushEngage mobile SDK**, push notifications **and in-app messaging**, on **iOS, Android, Flutter, and React Native**.
+
+Things you can ask once it is installed:
+
+- "Send a push notification to all subscribers about tonight's flash sale, with a link to /sale."
+- "Create a segment of subscribers who visited /pricing in the last 30 days."
+- "How did last week's notifications perform? Compare clicks and CTR with the week before."
+- "Add PushEngage push notifications to my Flutter app."
+
+The six skills follow the open [Agent Skills (`SKILL.md`) standard](https://agentskills.io/specification), so they work with **any agent that supports it**: Claude Code, Cowork, Cursor, and other SKILL.md-compatible agents. The repository also installs as a Claude Code plugin and a Cursor plugin, which add the MCP server as well.
 
 ## Requirements
 
