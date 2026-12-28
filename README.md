@@ -71,7 +71,7 @@ Or copy the folders under `skills/` into your agent's skills directory. Each ski
 
 ## Sign in to your account
 
-The first time the agent uses an account tool, your browser opens the PushEngage sign-in and consent page. Until you approve it, the account tools stay idle; your password and API keys never reach the agent. You can see or disconnect connected agents at any time under **Connected apps** in the PushEngage dashboard.
+The first time the agent uses an account tool, your browser opens the PushEngage sign-in and consent page. Until you approve it, the account tools stay idle; your password and API keys never reach the agent. You can see or disconnect connected agents at any time under **Connected Apps** in the PushEngage dashboard.
 
 ## Usage
 
@@ -100,7 +100,7 @@ The `pushengage` plugin contains six skills:
 
 | Skill | Purpose |
 |---|---|
-| `pushengage` | Entry skill. Detects the platform and routes to the right platform skill; holds the cross-platform concepts, best practices and in-app messaging behaviour. |
+| `pushengage` | Entry skill. Detects the platform and routes to the right platform skill; holds the cross-platform concepts, best practices and in-app messaging behavior. |
 | `pushengage-ios` | iOS integration and debugging. |
 | `pushengage-android` | Android integration and debugging. |
 | `pushengage-flutter` | Flutter integration and debugging. |
