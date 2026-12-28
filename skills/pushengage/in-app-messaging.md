@@ -7,7 +7,7 @@ Read this when a customer asks about in-app messages (banners, modals, full-scre
 - Flutter → `../pushengage-flutter/in-app-messaging.md`
 - React Native → `../pushengage-react-native/in-app-messaging.md`
 
-Customer-facing guide: `https://www.pushengage.com/api/mobile-sdk/in-app-messaging.md` (allowlisted in every spoke's `references.md`). This file and the spoke files summarize it and were validated against the released SDKs (iOS `1.1.0`, Android `1.0.0` and `1.0.1`, Flutter `1.1.0`, React Native `1.1.0`). Do not invent semantics beyond these.
+Customer-facing guide: `https://www.pushengage.com/api/mobile-sdk/in-app-messaging.md` (allowlisted in every spoke's `references.md`). This file and the spoke files summarize it and were validated against the released SDKs (iOS `1.1.0`–`1.3.0`, Android `1.0.0`–`1.2.0`, Flutter and React Native `1.1.0`–`1.2.0`). Do not invent semantics beyond these.
 
 ## What it is
 
@@ -17,10 +17,10 @@ Dashboard-designed HTML messages that the SDK displays inside the app at a momen
 
 | SDK | Minimum version | Notes |
 |---|---|---|
-| iOS | `1.1.0` | Min deployment target rises to **iOS 15.0** (from 12.0). Current native release is `1.2.0` (Swift Package Manager only; adds `setIAMInsetsProvider`); `1.1.0` is the last CocoaPods version. |
-| Android | `1.0.0` | No setup change. Native apps should pin `1.1.0` (current; adds `setIAMInsetsProvider`, includes the `1.0.1` fixes). |
-| Flutter | `1.1.0` | Transitive iOS `1.1.0` / Android `1.0.0`; Podfile needs `platform :ios, '15.0'`. |
-| React Native | `1.1.0` | Transitive iOS `1.1.0` / Android `1.0.0`. |
+| iOS | `1.1.0` | Min deployment target rises to **iOS 15.0** (from 12.0). Current native release is `1.3.0` (Swift Package Manager only; `setIAMInsetsProvider` needs `1.2.0`+); `1.1.0` is the last CocoaPods version. |
+| Android | `1.0.0` | No setup change. Native apps should pin `1.2.0` (current; `setIAMInsetsProvider` needs `1.1.0`+). |
+| Flutter | `1.1.0` | Current `1.2.0`: native iOS `1.3.0` / Android `1.2.0`, adds `setInAppMessageInsets`; iOS builds need Flutter 3.41+ with Swift Package Manager. |
+| React Native | `1.1.0` | Current `1.2.0`: native iOS `1.3.0` / Android `1.2.0`, adds `setInAppMessageInsets`. |
 
 Older versions have **no IAM API at all** — a customer on iOS `1.0.0` or Android `0.1.0` asking about `triggerIAMEvent` must upgrade first (check the spoke's `version-matrix.md`).
 
@@ -124,9 +124,10 @@ Custom-action receivers per platform:
 
 ## Display behavior
 
+- **HTML content** (iOS `1.3.0`+, Android `1.2.0`+): messages can't run their own JavaScript, submit forms or load `http` images. Messages built with the dashboard editor are unaffected (KI-X002).
 - **Positions:** `top` (banner), `bottom` (banner), `center` (modal), `full` (full screen). Banners and full-screen messages must carry their own close control in the HTML.
 - **Date window:** inclusive, absolute UTC, re-checked at display time (not sync time).
-- **Auto-dismiss** (`displayDuration` seconds; `0` = stays until acted on). Countdown starts at presentation, not when the HTML finishes rendering. Rotation doesn't restart it.
+- **Auto-dismiss** (`displayDuration` seconds; `0` = stays until acted on). Countdown starts when the message appears (iOS `1.3.0`+, Android `1.2.0`+; earlier versions start it while the content is still loading). Rotation doesn't restart it.
 - **Tap outside to dismiss** (`shouldDismissOnTap`, off by default) — same at all positions; taps on the message itself always go to the content; an outside tap never reaches the app behind.
 - **Swipe to dismiss** is Android-only, modal (`center`) only. iOS has no swipe dismissal.
 - **Backgrounding:** on Android the message closes and the display still counts against the frequency cap; behavior on iOS differs today — don't promise either way.

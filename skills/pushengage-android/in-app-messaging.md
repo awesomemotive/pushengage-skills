@@ -1,6 +1,6 @@
 # Android — In-App Messaging (IAM)
 
-Available from Android SDK **`1.0.0`**; the pinned baseline in `version-matrix.md` is **`1.1.0`** (`1.0.1` fixed a crash when an in-app message is shown on a device without a working WebView, KI-A010; `1.1.0` adds `setIAMInsetsProvider`, see API). `0.1.0` and earlier have no IAM API. Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than Android code.
+Available from Android SDK **`1.0.0`**; the pinned baseline in `version-matrix.md` is **`1.2.0`** (`1.0.1` fixed a crash when an in-app message is shown on a device without a working WebView, KI-A010; `1.1.0` adds `setIAMInsetsProvider`, see API; `1.2.0` counts a double tap on a button once, keeps tall banners clear of the system bars, and re-fits full-screen messages after rotation). `0.1.0` and earlier have no IAM API. Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than Android code.
 
 ## What IAM needs on Android
 
@@ -8,7 +8,7 @@ Available from Android SDK **`1.0.0`**; the pinned baseline in `version-matrix.m
 
 | Item | Required? | Notes |
 |---|---|---|
-| `com.github.awesomemotive:pushengage-android-sdk:1.1.0` | Yes | Same coordinate as push (`install.md`). No new dependency — IAM reuses the SDK's bundled Room / WorkManager / OkHttp. |
+| `com.github.awesomemotive:pushengage-android-sdk:1.2.0` | Yes | Same coordinate as push (`install.md`). No new dependency — IAM reuses the SDK's bundled Room / WorkManager / OkHttp. |
 | `Builder().addContext(...).setAppId(...).build()` in `Application.onCreate()` | Yes (already part of push) | Must be the `Application` class, not an Activity, so the SDK's activity-lifecycle callbacks see the first `onResume`. |
 | Manifest entries / permissions / `<queries>` | No | The SDK's own library manifest adds an internal `<provider>` (activity tracker) that manifest merger brings in automatically; the host adds nothing. |
 | ProGuard / R8 rules | No | From `1.0.0` the AAR ships consumer rules (Gson models, Retrofit interfaces, the WebView `@JavascriptInterface`), so minified release builds work with no host configuration. |
@@ -103,7 +103,7 @@ PushEngage.setIAMCustomActionHandler((actionId, parameters) -> {
 - Scalar `parameters` values arrive as `String`s (matching iOS); nested objects/arrays pass through as-is.
 - Called on the UI thread. `null` clears the handler.
 - May be registered **before** `Builder.build()` — the SDK stashes it and applies it once IAM is ready.
-- **Register once, app-wide, in `Application.onCreate()`** (ANDROID-BP-16). Campaigns with `custom` buttons can display on any screen; a handler registered only inside one Activity leaves taps unhandled elsewhere (the SDK logs `No custom action handler set`, still counts the click, still dismisses).
+- **Register once, app-wide, in `Application.onCreate()`** (ANDROID-BP-16). Campaigns with `custom` buttons can display on any screen; a handler registered only inside one Activity leaves taps unhandled elsewhere (the SDK logs a warning that no handler is set, still counts the click, still dismisses).
 - Only `custom` buttons arrive here. `open_url` (http/https only, opened externally), `dismiss`, and `request_notification_permission` are SDK-handled. A `url` parameter on a `custom` action is **not** opened for you — for in-app navigation / custom-scheme deep links, put the route in a parameter and navigate here (XP-BP-09).
 
 Where it goes in the `init-code.md` template (diff + confirm posture — Application class):
@@ -112,10 +112,6 @@ Where it goes in the `init-code.md` template (diff + confirm posture — Applica
 class PEApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-
-        if (BuildConfig.DEBUG) {
-            PushEngage.enableLogging(true)   // before build() so IAM init is logged
-        }
 
         // App-wide IAM custom-action handler (may precede build()).
         PushEngage.setIAMCustomActionHandler(object : IAMCustomActionHandler {
@@ -161,9 +157,9 @@ PushEngage.setIAMInsetsProvider { _ -> PEIAMInsets(0, 64) }   // fun interface: 
 ## Verification
 
 1. Customer creates and publishes an **app-open** campaign (any position, with a Dismiss button) on the dashboard.
-2. Install a debug build with `enableLogging(true)` on a device or emulator (IAM does not need Google Play Services or FCM, so any emulator image works for this step).
+2. Install a debug build and turn on full logs (`adb shell setprop log.tag.PushEngage VERBOSE`, SDK `1.2.0`+; `enableLogging(true)` before `build()` on older versions) on a device or emulator (IAM does not need Google Play Services or FCM, so any emulator image works for this step).
 3. **Force-stop and relaunch** the app (app-open fires once per process — backgrounding is not enough).
-4. The message appears; tapping Dismiss closes it. `adb logcat -s PushEngage` shows `Eligible message: <id>, priority: N`.
+4. The message appears; tapping Dismiss closes it. `adb logcat -s PushEngage` shows `Eligible message: <id>, priority: N` (VERBOSE only on `1.2.0`+).
 5. For a custom-trigger campaign: call `triggerIAMEvent("<exact dashboard event>")` from a debug button; logcat shows `Found N eligible messages for: <event>` (or `No messages found for trigger: …`).
 
 If nothing appears → `../pushengage-debug/diagnostic-tree.md` Branch 8, with the logcat rejection lines (`../pushengage-debug/log-readers.md` → In-App Messaging).
@@ -172,8 +168,9 @@ If nothing appears → `../pushengage-debug/diagnostic-tree.md` Branch 8, with t
 
 - **App-open fires once per process.** Returning from background does not re-show; only a fresh process does.
 - **Backgrounding dismisses a displayed message** and it still counts against the frequency cap. Rotation does not (the SDK re-attaches without re-counting).
-- **Periodic sync uses WorkManager** (~6 h, network-constrained). If the host app disabled WorkManager's default initializer without providing its own, the SDK logs a scheduling failure and only syncs on app open — IAM still works, just refreshes less often.
-- **`enableLogging(true)` before `build()`** to see IAM init logs, including the `IAM Database Summary` dump of synced campaigns.
+- **Periodic sync uses WorkManager** (~6 h, network-constrained). If the host app disabled WorkManager's default initializer without providing its own, the SDK logs a scheduling failure (with a `Fix:` line on `1.2.0`+) and only syncs on app open — IAM still works, just refreshes less often.
+- **Full IAM logs need VERBOSE** on `1.2.0`+ (`setLogLevel(PELogLevel.VERBOSE)` before `build()`, or the `setprop` switch): the `IAM Database Summary` dump of synced campaigns, per-campaign evaluation, and WebView remote debugging (debuggable apps only). On `<= 1.1.0`, `enableLogging(true)` before `build()` shows them.
+- **Display duration counts from when the message appears** on `1.2.0`+; older versions started it while the message was still loading.
 - **Devices without a working WebView** (provider missing, disabled, or mid-update): on `1.0.0` creating the message view crashed the app; from `1.0.1` the message is skipped and the queue moves on (KI-A010).
 - **Banners covering a bottom navigation bar** (SDK `1.1.0`+): use `setIAMInsetsProvider` (API section above).
 - **Swipe-to-dismiss** applies to `center` modals only (not banners), and only when the campaign enables tap-to-dismiss.

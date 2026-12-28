@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with any agent that supports the Agent Skills (SKILL.md) standard, including Claude Code and Cowork. Needs filesystem read access and a shell to detect the project type; some steps fetch allowlisted documentation URLs.
 metadata:
   author: PushEngage
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # PushEngage — Flutter Spoke
@@ -21,7 +21,7 @@ You're working in a Flutter app. This skill walks the customer through integrati
 | "Integrate PushEngage" / "Set up PushEngage" (greenfield or partial) | This file's "Integration flow" section below. |
 | "PushEngage isn't working" / specific symptom | Run static audit (`audit-checks.md`) first, then escalate to `../pushengage-debug/SKILL.md` for Phase 2/3 (skill: `pushengage-debug`). |
 | "Audit my PushEngage setup" | Read `audit-checks.md` and run the checks. |
-| "Set up / add in-app messages", "trigger an in-app message", "in-app message never shows", custom action buttons | Read `in-app-messaging.md` (Dart API), then `../pushengage/in-app-messaging.md` for the platform-independent semantics. Requires plugin `^1.1.0` and `platform :ios, '15.0'`. |
+| "Set up / add in-app messages", "trigger an in-app message", "in-app message never shows", custom action buttons | Read `in-app-messaging.md` (Dart API), then `../pushengage/in-app-messaging.md` for the platform-independent semantics. Requires plugin `1.1.0`+ and iOS deployment target 15.0. |
 | Concept / terminology question | Read `../pushengage/concepts.md`. |
 | Best practices / rule lookup | Read `best-practices.md` (Flutter-specific) or `../pushengage/best-practices.md` (cross-platform). |
 | API surface / "does method X exist" | Read `version-matrix.md` first; if not listed, fetch only URLs from `references.md`. |
@@ -35,7 +35,7 @@ This is the happy path. Follow the parts strictly in order — earlier artifacts
 Before touching anything, gather:
 
 1. **Target platforms** — does the customer ship to both stores (Android + iOS), or just one? Look for `ios/` and `android/` folders. Confirm with the customer (a Flutter project can have both folders even if they only deploy to one).
-2. **Pub version pin and Flutter SDK version** — read `pubspec.yaml`'s current `pushengage_flutter_sdk` pin (if any) and the project's Flutter version (`flutter --version`, any `.fvmrc`). Every plugin version needs Flutter `>=3.22.2` (Dart `>=3.4.3`); if the project is older, raise it now rather than at `flutter pub get` — a Flutter upgrade is the only fix (FLUTTER-BP-13).
+2. **Pub version pin and Flutter SDK version** — read `pubspec.yaml`'s current `pushengage_flutter_sdk` pin (if any) and the project's Flutter version (`flutter --version`, any `.fvmrc`). Every plugin version needs Flutter `>=3.22.2` (Dart `>=3.4.3`); if the project is older, raise it now rather than at `flutter pub get` — a Flutter upgrade is the only fix (FLUTTER-BP-13). **If the app ships iOS, it needs Flutter `3.41`+ with Swift Package Manager on** (default from `3.44`; check `flutter config --list`); if that isn't possible, plan for an exact `1.1.0` pin (FLUTTER-BP-14).
 3. **`applicationId` (Android)** — grep `android/app/build.gradle*` for `applicationId`. Needed to register the Firebase app.
 4. **iOS Bundle Identifier** — confirm with the customer; readable from Xcode's Signing & Capabilities tab on the Runner target.
 5. **PushEngage account state** — ask:
@@ -70,9 +70,9 @@ Single-platform: just one site, one UUID.
 
 Read `install.md`. Apply:
 
-- `pubspec.yaml` — bump or add `pushengage_flutter_sdk: ^1.1.0`. Run `flutter pub get`.
+- `pubspec.yaml` — bump or add `pushengage_flutter_sdk: ^1.2.0`. Run `flutter pub get`.
 - Android: `android/settings.gradle(.kts)`, `android/build.gradle(.kts)` (**JitPack repository is required** — Kotlin DSL `maven { url = uri("https://jitpack.io") }`, Groovy `maven { url 'https://jitpack.io' }`), `android/app/build.gradle(.kts)`, `AndroidManifest.xml`, `google-services.json`.
-- iOS: `ios/Podfile` (`platform :ios, '15.0'` + post_install + NSE/NCE targets when applicable), Runner **Minimum Deployments** 15.0, `Info.plist`, `cd ios && pod install`.
+- iOS: Swift Package Manager on, Runner **Minimum Deployments** 15.0, `Info.plist`, any old PushEngage pod lines removed from `ios/Podfile`, then `flutter build ios --config-only` once so Flutter adds the Swift packages. No PushEngage pods.
 
 **Auto-edit + announce posture** for all config files: `pubspec.yaml`, `Podfile`, `android/build.gradle*`, `settings.gradle*`, `AndroidManifest.xml`, `Info.plist`. Show the diff, then apply.
 
@@ -101,7 +101,7 @@ If the customer is shipping to iOS, read `nse-setup.md`. Walk them through:
 
 - Adding the NSE target via Xcode UI.
 - Setting deployment target to iOS 15.
-- Adding `pod 'PushEngageExtension', '1.1.0'` to the Podfile NSE target block (NOT to the `Runner` target).
+- Adding the `pushengage-ios-sdk` Swift package in Xcode, **Exact Version** `1.3.0`, with only `PushEngageExtension` linked to the NSE target (nothing to `Runner`).
 - App Groups capability on BOTH targets + matching `PushEngage_App_Group_Key` in both Info.plists.
 
 **Skip this step entirely if the customer is Android-only.**
@@ -149,14 +149,17 @@ If the customer says any of the following — or if Part 5 verification fails �
 - "Notifications aren't arriving" (on one or both platforms).
 - "Permission prompt never shows" (Android-specific → check the MERGED manifest for `POST_NOTIFICATIONS`; the SDK's library manifest normally supplies it — see FLUTTER-AUDIT-05).
 - "iOS build fails with 'Application extensions cannot use PushEngage'" → FLUTTER-AUDIT-04.
-- "Rich-push image doesn't load" → FLUTTER-AUDIT-03 (stale pod pin) and FLUTTER-AUDIT-09 (App Groups mismatch).
+- "Rich-push image doesn't load" → FLUTTER-AUDIT-03 (extension not linked to `PushEngageExtension`) and FLUTTER-AUDIT-09 (App Groups mismatch).
 - "Cold-boot deep link is lost" → FLUTTER-AUDIT-12 / KI-F003.
 - "Works on Android but not iOS" (or vice versa) → FLUTTER-AUDIT-07 / KI-F006 (hardcoded App ID).
 - "`flutter pub get` succeeded but `PushEngage.X()` says no such method" → FLUTTER-AUDIT-01 / KI-F001 (stale `^0.0.1`).
 - "Gradle build fails: `google-services.json` missing" → FLUTTER-AUDIT-06.
 - "`flutter pub get`: version solving failed … pushengage_flutter_sdk … requires SDK version >=3.4.3" (Dart SDK constraint; Flutter below `3.22.2`) → FLUTTER-AUDIT-16 / KI-F015.
 - "Android build: Could not find com.github.awesomemotive:pushengage-android-sdk" → FLUTTER-AUDIT-17 / KI-F016 (JitPack repository missing).
-- "`pod install` fails: pushengage_flutter_sdk (1.1.0) / PushEngage (1.1.0) does not support iOS 12.0–14.x" → FLUTTER-AUDIT-15 / KI-F013 (Podfile `platform :ios, '15.0'`).
+- "`pod install` stops: pushengage_flutter_sdk supports iOS through Swift Package Manager only" → FLUTTER-AUDIT-18 / KI-F017.
+- "iOS build fails on the minimum platform version (15.0)" → FLUTTER-AUDIT-15 / KI-F013 (Runner deployment target).
+- "`No such module 'PushEngage'`" → FLUTTER-BP-09 / KI-F005; "`No such module 'PushEngageExtension'`" → FLUTTER-AUDIT-03.
+- "Duplicate symbols / module errors on iOS after upgrading" → FLUTTER-AUDIT-04 / FLUTTER-AUDIT-10 / KI-012 (a PushEngage pod is still in the Podfile).
 - "In-app message never appears" / "in-app button does nothing" / "`onIAMCustomAction` never fires" → diagnostic tree Branch 8 + `in-app-messaging.md`.
 
 The debug skill handles audit + known-issues + symptom tree.
@@ -165,7 +168,7 @@ The debug skill handles audit + known-issues + symptom tree.
 
 - **Auto-edit + announce:** `pubspec.yaml`, `Podfile`, `android/build.gradle*`, `android/settings.gradle*`, `android/app/build.gradle*`, `AndroidManifest.xml`, `Info.plist`, NSE `Info.plist`, file placements (`google-services.json` move).
 - **Diff + confirm:** `lib/main.dart`, `ios/Runner/AppDelegate.swift`. Entry-point code — bad edits break the app.
-- **Customer-driven (you instruct only):** Xcode UI work — NSE/NCE target creation, App Groups capability toggles, Push Notifications capability, Background Modes. Don't `.pbxproj`-edit programmatically.
+- **Customer-driven (you instruct only):** Xcode UI work — NSE/NCE target creation, adding the Swift package to those targets, App Groups capability toggles, Push Notifications capability, Background Modes. Don't `.pbxproj`-edit programmatically.
 - **Never touch:** anything outside the integration scope. No formatting passes, no Flutter / Dart / Gradle version bumps beyond what's required, no opportunistic refactoring.
 
 ## Where the Flutter spoke borrows from other spokes
@@ -184,12 +187,12 @@ The Flutter spoke deliberately references content files from the iOS and Android
 ## What you must not do
 
 - **Don't invent PushEngage method names.** If unsure a Dart method exists, check `version-matrix.md`. If still unsure, fetch an allowlisted URL from `references.md`. If still unsure, say so — don't guess.
-- **Use `version-matrix.md` as the source of truth for version pins** (`^1.1.0` Flutter, `1.1.0` iOS pods, `platform :ios, '15.0'`). Older guides may show earlier pins like `^0.0.1`.
+- **Use `version-matrix.md` as the source of truth for version pins** (`^1.2.0` Flutter, `1.3.0` iOS SDK, iOS 15.0). Older guides may show earlier pins like `^0.0.1`.
 - **Don't auto-edit `lib/main.dart` or `AppDelegate.swift` without showing the diff and getting confirmation.** Entry-point code is diff + confirm.
-- **Don't touch files outside the integration scope.** No refactoring, no Dart version bumps, no Flutter SDK upgrades, no Gradle version bumps that weren't strictly required. If the project's Flutter is below `3.22.2`, stop and ask the customer whether to upgrade Flutter — no plugin version (including `1.0.0`) installs on an older Flutter (FLUTTER-BP-13).
+- **Don't touch files outside the integration scope.** No refactoring, no Dart version bumps, no Flutter SDK upgrades, no Gradle version bumps that weren't strictly required. If the project's Flutter is below `3.22.2`, stop and ask the customer whether to upgrade Flutter — no plugin version (including `1.0.0`) installs on an older Flutter (FLUTTER-BP-13). Same for an iOS app below `3.41`, where an exact `1.1.0` pin is the alternative (FLUTTER-BP-14).
 - **Don't fetch URLs not in `references.md`.** The allowlist exists so the customer can trust where you got information.
 - **Don't ask the customer to paste Service Account JSON or `.p12` contents in chat.** Both are secrets. They upload directly to the PushEngage dashboard; you only need to know the local path and confirm the upload succeeded.
-- **Don't add `pod 'PushEngage'` to the main `Runner` target in Podfile** — it's pulled transitively. NSE / NCE target blocks get `pod 'PushEngageExtension', '1.1.0'` (the extension-safe pod), never `pod 'PushEngage'`. (FLUTTER-BP-06 / FLUTTER-AUDIT-04.)
+- **Don't add any PushEngage pod to `ios/Podfile`, and don't add the Swift package to `Runner`** — the plugin supplies it. NSE / NCE targets link only the `PushEngageExtension` product, never `PushEngage`. (FLUTTER-BP-06 / FLUTTER-AUDIT-04.)
 - **Don't create an Android `Application` subclass for PushEngage init** — the Flutter plugin handles it. If one already exists for other reasons, leave it alone.
 - **Don't call `setIAMCustomActionHandler` from `AppDelegate.swift`** — the plugin registers it; a host call overwrites it and the Dart `onIAMCustomAction` stream goes silent. Don't forward `onRequestPermissionsResult` in `MainActivity.kt` for IAM. Don't invent the dashboard click-path for creating IAM campaigns.
 - **Prefer `setAppId` in `main()` before `runApp`** over the SDK example's `initState` placement. The example sets it from `initState` because it enters the App ID at runtime — a valid pattern, not a bug — but for a known App ID, `main()` is cleaner. (FLUTTER-BP-01.)

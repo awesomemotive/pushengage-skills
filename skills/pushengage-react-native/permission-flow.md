@@ -51,7 +51,7 @@ Call from a button's `onPress` handler or a "skip / enable" prompt at end of onb
 
 ## iOS-specific notes
 
-- **Return semantics:** the Promise resolves with the actual grant outcome (`true` if granted, `false` if denied). This is more reliable than Flutter's iOS path (which returns `true` regardless).
+- **Return semantics:** the Promise resolves with the actual grant outcome (`true` if granted, `false` if denied).
 - **Background errors:** if the system surfaces an error during the prompt (rare), the Promise rejects with a plain `Error` carrying a string `.code` and `.message` (no `PushEngagePermissionError` instance exists at runtime — that class is not exported). Always wrap in try/catch.
 
 ## Checking permission status separately

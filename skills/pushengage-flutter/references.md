@@ -8,7 +8,7 @@ The reason: PushEngage's public surface area is small enough that hallucinating 
 
 | URL | Purpose | Caveats |
 |---|---|---|
-| `https://www.pushengage.com/documentation/setting-up-app-push-notification-in-flutter-using-pushengage.md` | Full Flutter setup walkthrough | **Stale on three version pins:** `pushengage_flutter_sdk ^0.0.1` (actual `^1.1.0`), NSE pod `~>0.0.4` (actual `pod 'PushEngageExtension', '1.1.0'`), NCE pod `0.0.4` (actual `pod 'PushEngageExtension', '1.1.0'`). Defer to this spoke's `version-matrix.md`. |
+| `https://www.pushengage.com/documentation/setting-up-app-push-notification-in-flutter-using-pushengage.md` | Full Flutter setup walkthrough | **Stale on three version pins:** `pushengage_flutter_sdk ^0.0.1` (actual `^1.2.0`), NSE pod `~>0.0.4` and NCE pod `0.0.4` (actual: no pod; the `PushEngageExtension` Swift package product, Exact Version `1.3.0`). Defer to this spoke's `version-matrix.md`. |
 | `https://www.pushengage.com/api/mobile-sdk/flutter/sdk-reference.md` | API quickstart landing | At capture time, returned a generic landing card with no method-level detail. May be populated later. Verify before extraction. |
 | `https://pub.dev/packages/pushengage_flutter_sdk` | Canonical published version + changelog | Source of truth for what version is actually shipped. |
 | `https://github.com/awesomemotive/pushengage-flutter-sdk` | Source code + release tags | Source of truth for the public Dart API surface. The published Dart API is the canonical method list. |

@@ -34,33 +34,36 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 ---
 
-## RN-AUDIT-03 — Stale / wrong NSE / NCE Podfile pin
+## RN-AUDIT-03 — Leftover PushEngage pod lines / NSE / NCE linked wrongly
 
-**Files to check:** `ios/Podfile`.
+**Files to check:** `ios/Podfile`, `ios/<YourApp>.xcodeproj/project.pbxproj` (read only), and the installed plugin version (`package.json` / lockfile).
 
-**Pattern:** Inside an NSE or NCE target block, any `pod 'PushEngage', '<x>'` (the old app-side pod) — e.g. `~>0.0.5`, `0.0.5`, `0.0.6` — OR `pod 'PushEngageExtension', '<x>'` where `<x>` differs from the `PushEngage` version the installed plugin resolves (check `Podfile.lock` / the installed package version: plugin `1.1.0` → `1.1.0`; plugin `1.0.x` → `1.0.0`). `PushEngage` pins `PushEngageExtension` to its own version exactly, so a mismatched extension pin fails at `pod install`. A `1.0.0` pin on plugin `1.0.x` is correct, not stale. As of 1.0.0 extension targets must link the extension-safe `PushEngageExtension` pod, not the app-side `PushEngage` pod.
+**Pattern (plugin `>= 1.2.0`):** any of:
+- A `pod 'PushEngage'` or `pod 'PushEngageExtension'` line anywhere in `ios/Podfile`, with any version. No pod exists for the plugin's iOS SDK `1.3.0`, and a `1.1.0` pod next to the Swift package is a second copy.
+- An NSE/NCE target exists, but `project.pbxproj` has no `PushEngageExtension` package product for it, or the target links the app-side `PushEngage` product.
+- The `pushengage-ios-sdk` package reference is not `kind = exactVersion` with the version the plugin pins (`1.3.0` on plugin `1.2.0`).
 
-**Categorize:** Likely cause — `pod 'PushEngage'` in an extension target (or a `PushEngageExtension` pin that differs from the plugin's transitive `PushEngage` version) conflicts with the plugin's exact resolution and fails at `pod install` / breaks rich-push. A customer upgrading from the prior spoke baseline will have `pod 'PushEngage', '0.0.6'` in their NSE/NCE blocks — that is now both stale AND the wrong pod; it must move to `pod 'PushEngageExtension'` at the plugin's `PushEngage` version.
+**Pattern (plugin `1.1.0` or older, CocoaPods):** an NSE/NCE block with `pod 'PushEngage'` (the app-side pod), or a `PushEngageExtension` pin that differs from the `PushEngage` version in `Podfile.lock` (`1.1.0` on plugin `1.1.0`, `1.0.0` on `1.0.x`). A matching pin is correct there, not stale.
 
-**References:** RN-BP-06, KI-RN011.
+**Categorize:** Likely cause (`pod install` fails, duplicate-symbol / module errors, extension build errors, or no rich push).
 
-**Fix:** change to `pod 'PushEngageExtension', '<the plugin's PushEngage version>'` (`1.1.0` on plugin `1.1.0`, `1.0.0` on plugin `1.0.x`). Recommend `1.1.0` only together with upgrading the npm package to `^1.1.0`. After editing, `cd ios && pod install`, then clean build (Xcode → Product → Clean Build Folder).
+**References:** RN-BP-06, KI-RN011, KI-012.
+
+**Fix:** on plugin `>= 1.2.0` remove the pod lines, `cd ios && pod install`, have the customer add `PushEngageExtension` (Exact Version `1.3.0`) to each extension target in Xcode (`nse-setup.md` step 11), then clean build (Xcode → Product → Clean Build Folder). On an older plugin, recommend upgrading to `^1.2.0` and doing the same; don't switch only one of the two.
 
 ---
 
-## RN-AUDIT-04 — `Podfile` extension targets / `post_install` override (1.0.0 two-pod split)
+## RN-AUDIT-04 — Obsolete `post_install` overrides for PushEngage pods
 
 **Files to check:** `ios/Podfile`.
 
-**Pattern:** As of 1.0.0 the old `APPLICATION_EXTENSION_API_ONLY = 'No'` / `CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES = 'YES'` `post_install` override is **obsolete** — the conditional-compilation mechanism was replaced by the two-pod split (app target links `PushEngage`; extension targets link `PushEngageExtension`). Do NOT flag a *missing* override as a problem. Instead flag the real 1.0.0 misconfigurations:
-- An NSE/NCE target that links `pod 'PushEngage'` instead of `pod 'PushEngageExtension', '1.1.0'` (covered by RN-AUDIT-03).
-- A stale `APPLICATION_EXTENSION_API_ONLY = 'No'` override still present — harmless but obsolete; note it for cleanup, not as a build blocker.
+**Pattern:** `post_install` settings that target `PushEngage` / `PushEngageExtension`: `APPLICATION_EXTENSION_API_ONLY = 'No'` (obsolete since 1.0.0), `CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES`, or an `IPHONEOS_DEPLOYMENT_TARGET` bump. From plugin `1.2.0` those pod targets don't exist, so the settings do nothing. Do NOT flag a *missing* override as a problem.
 
-**Categorize:** Cosmetic for a leftover stale override; defer the real extension-pod check to RN-AUDIT-03 (Likely cause).
+**Categorize:** Cosmetic. The real extension-linking check is RN-AUDIT-03 (Likely cause).
 
 **References:** RN-AUDIT-03.
 
-**Fix:** ensure extension targets link `pod 'PushEngageExtension'` at the plugin's `PushEngage` version — `1.1.0` on plugin `1.1.0` (see `install.md` Step 3b, RN-AUDIT-03). Remove any leftover `APPLICATION_EXTENSION_API_ONLY` / `CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES` overrides when convenient — they are no longer needed in 1.0.0.
+**Fix:** remove the PushEngage target names from the override when convenient. Leave everything else in `post_install` alone, including the `fmt` patch (KI-RN017) and `CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES` on the **app target**, which an Objective-C `AppDelegate` can still need (KI-RN008).
 
 ---
 
@@ -137,17 +140,17 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 ---
 
-## RN-AUDIT-10 — `pod 'PushEngage'` declared in main app target
+## RN-AUDIT-10 — PushEngage SDK added to the main app target
 
-**Files to check:** `ios/Podfile`.
+**Files to check:** `ios/Podfile`, `ios/<YourApp>.xcodeproj/project.pbxproj` (read only).
 
-**Pattern:** Inside `target '<YourAppName>' do ... end` (the main app target, NOT NSE/NCE), a line `pod 'PushEngage', ...` exists.
+**Pattern:** Inside the main app target (NOT NSE/NCE): a `pod 'PushEngage', ...` line in the Podfile, OR a `pushengage-ios-sdk` package product (`PushEngage` or `PushEngageExtension`) in the app target's `packageProductDependencies`.
 
-**Categorize:** Worth fixing.
+**Categorize:** Likely cause if the build fails with duplicate-symbol / module errors or `pod install` can't resolve the pod; otherwise Worth fixing.
 
-**References:** RN-BP-06.
+**References:** RN-BP-06, KI-012.
 
-**Fix:** remove the line from the main target. The RN plugin pulls `PushEngage` transitively. NSE and NCE targets DO need explicit pins (they're separate from RN's plugin resolution).
+**Fix:** remove it from the main target. The plugin brings `PushEngage` itself, and `import PushEngage` in the AppDelegate keeps working. Only NSE and NCE targets link the package directly, with `PushEngageExtension`.
 
 ---
 
@@ -161,7 +164,7 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **References:** RN-BP-05.
 
-**Fix:** wrap in `if (__DEV__) { PushEngage.enableLogging(true); }`. Not a build/integration breaker but a privacy concern in release (logs may include subscriber IDs and tokens). **The SDK's example app does NOT gate this — don't copy verbatim.**
+**Fix:** wrap in `if (__DEV__) { PushEngage.enableLogging(true); }`. On Android also flag `enableLogging(false)` used to silence the SDK: from plugin `1.2.0` it means the build default (warnings and errors still print in release) — use `setLogLevel('none')` if silence is wanted. Flag an ungated `setLogLevel('verbose')` or `'debug'` the same way. Not a build/integration breaker but a privacy concern in release (logs may include subscriber data). **The SDK's example app does NOT gate this — don't copy verbatim.**
 
 ---
 
@@ -171,7 +174,7 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **Pattern:** A call to `PushEngage.onValueChanged(...)` that appears in any component OTHER than the immediate descendant of `AppRegistry.registerComponent`. Common bad locations: a screen's `useEffect` (post-navigation), inside a `FutureBuilder`-equivalent loader, behind auth gating, inside a deeply-nested `useEffect`.
 
-**Categorize:** Worth fixing (cold-boot taps are lost; warm taps still work).
+**Categorize:** Worth fixing (taps that arrive before the listener subscribes are dropped).
 
 **References:** RN-BP-02, KI-RN003.
 
@@ -198,7 +201,7 @@ Run order: read all relevant files once, apply each check, group findings by cat
 **Files to check:** `package.json`.
 
 **Pattern:** `package.json` contains:
-- `"@pushengage/pushengage-react-native": "^1.1.0"` (or any modern pin `>= 0.0.2`) AND
+- `"@pushengage/pushengage-react-native": "^1.2.0"` (or any modern pin `>= 0.0.2`) AND
 - `"react-native": "0.77.x"` or older (any version `< 0.78.0`).
 
 **Categorize:** Likely cause (if iOS build fails with TurboModuleRegistry errors).
@@ -223,18 +226,17 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 ---
 
-
 ## RN-AUDIT-17 — Cold-boot recovery missing (`getInitialNotification` not called)
 
 **Files to check:** root component (the one passed to `AppRegistry.registerComponent`, typically `App.tsx`) + `index.*`.
 
-**Pattern:** `PushEngage.onValueChanged(...)` is subscribed but `PushEngage.getInitialNotification()` is never called anywhere.
+**Pattern:** `PushEngage.onValueChanged(...)` is subscribed but `PushEngage.getInitialNotification()` is never called anywhere, and `onNotificationOpened` is not used either (it also delivers the launching tap).
 
 **Categorize:** Worth fixing (iOS cold-boot taps are lost; warm taps still work).
 
 **References:** RN-BP-13, KI-RN003.
 
-**Fix:** call `getInitialNotification()` once in the root startup effect alongside `onValueChanged` and route a non-null result. New in 1.0.0 — Android resolves `null`, so the call is cross-platform-safe. Quote `init-code.md` deep-link listener block.
+**Fix:** call `getInitialNotification()` once in the root startup effect alongside `onValueChanged` and route a non-null result. Android resolves `null`, so the call is cross-platform-safe; if the app also needs the launching tap on Android, use `onNotificationOpened` instead of both (RN-BP-16). Quote `init-code.md` deep-link listener block.
 
 ---
 
@@ -275,6 +277,34 @@ Run order: read all relevant files once, apply each check, group findings by cat
 **References:** RN-BP-15, KI-RN015.
 
 **Fix:** delete the call. Native forwarding is auto-enabled; subscribe to `onIAMCustomAction` directly. `getIAMDatabaseState` never shipped — use SDK logging to inspect synced campaigns (`../pushengage-debug/log-readers.md`).
+
+---
+
+## RN-AUDIT-21 — Same tap routed from two listeners / native open handler overwritten
+
+**Files to check:** all `*.js` / `*.ts` / `*.tsx`; `ios/<YourApp>/AppDelegate.*`, `MainActivity.*`, `MainApplication.*`.
+
+**Pattern:** (a) `onNotificationOpened` AND `onValueChanged` / `getInitialNotification` both navigate; (b) an `onNotificationOpened` listener opens `url` without checking `urlOpenedBySdk`; (c) host native code calls `PushEngage.setNotificationOpenHandler(...)`.
+
+**Categorize:** (a)/(b) Worth fixing (screens or links open twice); (c) Likely cause when the JS listeners stay silent.
+
+**References:** RN-BP-16.
+
+**Fix:** pick one channel for routing, guard with `if (!opened.urlOpenedBySdk && opened.url)`, and delete the native registration — the native SDK has one handler slot and the module owns it. Quote `init-code.md` Section 1.
+
+---
+
+## RN-AUDIT-22 — Code that assumes pre-`1.2.0` event payloads
+
+**Files to check:** all `*.js` / `*.ts` / `*.tsx` using `onFcmConfigError`, `onValueChanged` or `getInitialNotification` (plugin `>= 1.2.0`).
+
+**Pattern:** (a) an `onFcmConfigError` listener that treats every event as a Firebase misconfiguration, or matches on `message` text; (b) `deepLink === null` / `deepLink == null` checks.
+
+**Categorize:** Worth fixing.
+
+**References:** RN-BP-17.
+
+**Fix:** (a) branch on `code`: `1xxx` App ID/setup, `2xxx` site or subscriber rejected, `3xxx` device, `5001`–`5004` Firebase; (b) a missing URL is now `""`, so use `if (!deepLink)`.
 
 ---
 

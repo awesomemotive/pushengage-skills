@@ -47,10 +47,6 @@ class PEApplication : Application() {
         // ANDROID-BP-04: this drawable must exist in res/drawable*/. If it
         // doesn't resolve, notifications are not shown.
         PushEngage.setSmallIconResource("ic_pushengage_notification")
-
-        if (BuildConfig.DEBUG) {
-            PushEngage.enableLogging(true)   // XP-BP-07 / ANDROID-BP-06
-        }
     }
 }
 ```
@@ -80,13 +76,11 @@ public class PEApplication extends Application {
         // ANDROID-BP-04: this drawable must exist in res/drawable*/. If it
         // doesn't resolve, notifications are not shown.
         PushEngage.setSmallIconResource("ic_pushengage_notification");
-
-        if (BuildConfig.DEBUG) {
-            PushEngage.enableLogging(true);  // XP-BP-07 / ANDROID-BP-06
-        }
     }
 }
 ```
+
+**Logging needs no code** (SDK `1.2.0`+): debuggable builds log at DEBUG, release builds print only problems to fix. Don't add `enableLogging`, which is deprecated (ANDROID-BP-06). After the first launch, read `adb logcat -s PushEngage`: the `Setup check` list shows App ID, Firebase, FCM token, permission, site status and sync result, and each integration error prints as `[PE-nnnn]` with a `Fix:` line.
 
 ---
 
@@ -157,9 +151,6 @@ Show the customer the proposed diff:
 +            .build()
 +
 +        PushEngage.setSmallIconResource("ic_pushengage_notification")
-+        if (BuildConfig.DEBUG) {
-+            PushEngage.enableLogging(true)
-+        }
      }
  }
 ```
@@ -176,18 +167,17 @@ Do NOT call `PushEngage.requestNotificationPermission(...)` here in `Application
 
 ---
 
-## Optional `0.1.0` hooks (mention as available — do NOT auto-insert)
+## Optional hooks (mention as available — do NOT auto-insert)
 
-Keep the init template above minimal. The following `0.1.0` additions are worth mentioning when relevant, but should not be added to `onCreate()` by default:
+Keep the init template above minimal. The following are worth mentioning when relevant, but should not be added to `onCreate()` by default:
 
-- **`PushEngage.setFcmConfigErrorListener { code, msg -> … }`** — the most useful new init-time debugging hook. Register it (ideally **before** `Builder.build()`) to surface FCM config mismatches between `google-services.json` and the dashboard service account early. Gate any logging it does behind `BuildConfig.DEBUG`, treat `msg` as potentially containing config identifiers, and marshal to the UI thread before touching UI. See ANDROID-BP-15. Example, only when the customer is debugging "no notifications at all":
+- **`PushEngage.setFcmConfigErrorListener { code, msg -> … }`** — sends configuration errors to code. From `1.2.0` that means every configuration error (App ID, rejected site or subscriber, Firebase), and logcat already prints them, so add it only when the app has to react or report. Check `code` before treating an error as a Firebase one, keep the callback fast, and marshal to the UI thread before touching UI. See ANDROID-BP-15:
   ```kotlin
-  if (BuildConfig.DEBUG) {
-      PushEngage.setFcmConfigErrorListener { code, msg ->
-          Log.w("PushEngage", "FCM config error $code: $msg")
-      }
+  PushEngage.setFcmConfigErrorListener { code, msg ->
+      if (code in 5001..5004) reportFirebaseMismatch(code, msg) else reportSetupError(code, msg)
   }
   ```
+- **`PushEngage.setLogHandler { level, tag, message, throwable -> … }`** (SDK `1.2.0`) — routes SDK log lines to Timber, Crashlytics or another logger instead of logcat. Don't forward `VERBOSE` lines to a remote service: they can hold attribute values.
 - **`PushEngage.setBadgeCount(int)`** — available for badge management (`0` cancels all notifications; `>0` sets a number on future SDK notifications). Not part of the init template.
 - **User Identification API (`identify` / `logout` / `trackEvent`)** — post-init / post-subscribe surface. Document these in `best-practices.md` (ANDROID-BP-14) and concepts, NOT in the Application-class init template.
 - **`PushEngage.setIAMCustomActionHandler(object : IAMCustomActionHandler { … })`** (SDK `1.0.0`, In-App Messaging) — the one IAM call that *does* belong in `Application.onCreate()` (before or after `build()`), but only when the customer's campaigns use `custom` buttons (ANDROID-BP-16). Kotlin needs `object :`, not a lambda (ANDROID-BP-18). No other IAM setup exists. See `in-app-messaging.md`.

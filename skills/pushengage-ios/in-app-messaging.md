@@ -1,12 +1,12 @@
 # iOS — In-App Messaging (IAM)
 
-Available from iOS SDK **`1.1.0`**; the current version in `version-matrix.md` is **`1.2.0`** (SPM only), which adds `setIAMInsetsProvider` (below). Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than iOS code.
+Available from iOS SDK **`1.1.0`**; the current version in `version-matrix.md` is **`1.3.0`** (SPM only). `setIAMInsetsProvider` (below) needs `1.2.0`+. Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than iOS code.
 
 ## What IAM needs on iOS
 
 | Item | Required? | Notes |
 |---|---|---|
-| SPM `PushEngage` product, Up to Next Major from `1.2.0` (or, on an existing CocoaPods app, `pod 'PushEngage', '1.1.0'`) | Yes | IAM lives in the existing app module. **No new pod, no new SPM product.** NSE/NCE targets (`PushEngageExtension`) have no IAM. |
+| SPM `PushEngage` product, Up to Next Major from `1.3.0` (or, on an existing CocoaPods app, `pod 'PushEngage', '1.1.0'`) | Yes | IAM lives in the existing app module. **No new pod, no new SPM product.** NSE/NCE targets (`PushEngageExtension`) have no IAM. |
 | Deployment target **iOS 15.0+** | Yes | `1.1.0` raised the floor from 12.0 to 15.0 (KI-009 / IOS-BP-17). Apps that must keep iOS 12–14 stay on `1.0.0` without IAM. |
 | `setAppID(id:)` + `setInitialInfo(for:with:)` in `application(_:didFinishLaunchingWithOptions:)` | Yes (already part of the push integration) | Nothing else. No push subscription, no notification permission. `setInitialInfo` must run **synchronously inside** `didFinishLaunching` (IOS-BP-14) — SwiftUI apps need `@UIApplicationDelegateAdaptor` (the templates in `init-code.md` already do this). |
 | `BGTaskSchedulerPermittedIdentifiers` = `com.pushengage.iam.refresh` + Background Modes → **Background fetch** | Optional | Lets campaigns refresh in the background (opportunistic, ~6 h earliest). **Both or neither** (IOS-BP-15). Without them the SDK logs one line at launch and refreshes on app open only. |
@@ -133,7 +133,7 @@ PushEngage.setIAMInsetsProvider { _ in
 - Only `top` is used for top banners and only `bottom` for bottom banners. `message.messageId` and `message.position` (`.top` / `.bottom`) say which banner is being laid out.
 - Called on the main thread right before each banner appears and when the screen size or orientation changes; not otherwise. To follow a real tab bar, measure it inside the closure (the SDK README, "Keeping Banners Clear of Your Navigation", has a `UITabBarController` example). Capture view controllers `[weak self]` — the SDK keeps the provider until replaced.
 - Negative values count as 0; the space is capped at half the usable height. `nil` removes the provider. Center and full-screen messages never call it.
-- Not available on CocoaPods (`1.1.0`): it needs the SPM `1.2.0` package.
+- Not available on CocoaPods (`1.1.0`): it needs the Swift package (`1.2.0`+).
 
 ## How messages are presented (why SwiftUI just works)
 
@@ -159,6 +159,8 @@ If nothing appears → `../pushengage-debug/diagnostic-tree.md` Branch 8, with t
 - **`open_url` is http(s) only and external.** Custom schemes are refused. Use a `custom` action for in-app navigation (KI-X001).
 - **Queue cap of 10** eligible messages; lower `priority` number shows first.
 - **Subscriber-data audience rules need a real push subscription** (APNs token), so a simulator or a build without push entitlements will never resolve them — device-data rules still work.
+- **Message HTML is locked down from `1.3.0`:** no campaign JavaScript, forms, `http` media or non-YouTube frames; buttons built in the dashboard editor keep working and YouTube videos play inside the message (KI-X002).
+- **A malformed campaign, or one over 1 MB, is skipped** from `1.3.0`; the other campaigns still sync.
 - No observer for impressions/dismissals; the only host hook is the custom-action handler.
 
 ## Edit posture

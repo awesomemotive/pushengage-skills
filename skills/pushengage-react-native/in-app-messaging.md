@@ -1,14 +1,14 @@
 # React Native — In-App Messaging (IAM)
 
-Available from `@pushengage/pushengage-react-native` **`1.1.0`** (the pinned baseline in `version-matrix.md`; transitive natives iOS `PushEngage 1.1.0` / Android `1.0.0`). Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than JS code.
+Available from `@pushengage/pushengage-react-native` **`1.1.0`**; `setInAppMessageInsets` from **`1.2.0`** (the pinned baseline in `version-matrix.md`; transitive natives iOS `1.3.0` / Android `1.2.0`). Cross-platform semantics — triggers, audience, action types, frequency caps, troubleshooting — live in `../pushengage/in-app-messaging.md`; read that first if the customer's question is about *behavior* rather than JS code.
 
 ## What IAM needs in an RN app
 
 | Item | Required? | Notes |
 |---|---|---|
-| `"@pushengage/pushengage-react-native": "^1.1.0"` + `npm install` + `cd ios && pod install` | Yes | `1.0.x` has no IAM API (`PushEngage.triggerIAMEvent is not a function`). RN ≥ 0.78 unchanged. |
+| `"@pushengage/pushengage-react-native": "^1.2.0"` + `npm install` + `cd ios && pod install` | Yes | `1.0.x` has no IAM API (`PushEngage.triggerIAMEvent is not a function`). RN ≥ 0.78 unchanged. |
 | `PushEngage.setAppId(...)` in `index.js` | Yes (already part of push) | IAM syncs as soon as the App ID is set. No push subscription, no permission. |
-| iOS deployment target | Already satisfied | The native pod now needs iOS 15.0; RN 0.78's floor is 15.1, so nothing to change. |
+| iOS deployment target | Already satisfied | The native SDK needs iOS 15.0; RN 0.78's floor is 15.1, so nothing to change. |
 | Android: manifest / `MainActivity` / `MainApplication` changes | No | None. The module hands the already-resumed activity to the SDK itself. Do NOT forward `onRequestPermissionsResult`. |
 | iOS: `AppDelegate` changes | No | The module wires the native custom-action callback on init. Don't call `setIAMCustomActionHandler` from native code — it would overwrite the module's handler and `onIAMCustomAction` would go silent. |
 | JS activation call | No | The native custom-action forwarder is enabled automatically on module load. `setIAMCustomActionHandlerEnabled` is internal and **not** on the `PushEngage` object (RN-BP-15 / KI-RN015). |
@@ -17,7 +17,7 @@ Available from `@pushengage/pushengage-react-native` **`1.1.0`** (the pinned bas
 
 ## API
 
-Two members plus one exported type.
+Three members, plus the exported types `IAMCustomAction` and `InAppMessageInsets`.
 
 ### `triggerIAMEvent` — report a custom trigger event
 
@@ -89,6 +89,21 @@ export default function App() {
 - Only `custom` buttons arrive here. `open_url` (http/https only, opened externally — KI-X001), `dismiss`, and `request_notification_permission` are handled natively. A `url` parameter on a `custom` action is **not** opened for you — for in-app navigation, put the route in a parameter and navigate here (XP-BP-09). IAM taps never arrive on `onValueChanged` or `getInitialNotification`.
 - Nothing subscribed → the tap still counts as a click and the message still closes.
 
+### `setInAppMessageInsets` — keep banners clear of the app's navigation
+
+```tsx
+await PushEngage.setInAppMessageInsets({ bottom: 56 });   // e.g. a 56pt/dp tab bar
+```
+
+- Adds fixed space (iOS points, Android dp) above top banners and below bottom banners, on top of the safe area and the standard margin. Center and full-screen messages are unaffected.
+- Applies to every banner until called again. `{}` restores the standard layout — call that when the tab bar goes away.
+- Resolves `true`; rejects for negative or non-finite values. Android rounds to whole dp and caps at half the screen height.
+- Don't call the native `setIAMInsetsProvider`; the module sets it.
+
+## Message content limits
+
+Campaign JavaScript, forms and `http` images don't run inside in-app messages on either platform. Messages built in the dashboard editor are unaffected; hand-written HTML that relies on them must be changed on the dashboard, not in the app.
+
 ## Verification
 
 1. Customer creates and publishes an **app-open** campaign (with a Dismiss button) on the dashboard for the platform's site (one site per platform — the App ID passed to `setAppId` decides which campaigns sync).
@@ -102,13 +117,13 @@ If nothing appears → run `audit-checks.md` (RN-AUDIT-19/20), then `../pushenga
 ## RN gotchas
 
 - **Two sites, two campaign sets.** A cross-platform app has separate iOS and Android sites; a campaign published on one does not show on the other platform.
-- **`^1.1.0` is the floor.** A stale lockfile on `1.0.1` leaves `PushEngage.triggerIAMEvent` undefined.
+- **Install `^1.2.0`.** A stale lockfile on `1.0.1` leaves `PushEngage.triggerIAMEvent` undefined; on `1.1.0`, `setInAppMessageInsets`.
 - **`pod install` after the bump**, as always (RN-BP-09).
 - **Never call `PushEngage.setIAMCustomActionHandlerEnabled(...)` or `getIAMDatabaseState()`** — the first is internal-only (throws `undefined is not a function`), the second never shipped (KI-RN015).
 - **Success ≠ shown.** A resolved promise means the event was accepted; display depends on sync, trigger match, date window, cap and audience.
 - **App-open fires once per process**, on both platforms.
 - **Subscriber-data audience rules** need a push subscription; device-data rules work everywhere.
-- **iOS 1.1.0 known issues still apply.** Plugin `1.1.0` resolves the iOS `1.1.0` pod, so the iOS `1.2.0` fixes are not in RN apps, and adding the Swift package doesn't bring them (KI-012). Apps that link PassKit / GameKit / FinanceKitUI / ProximityReader crash on launch with `"IAMMessage" is not a subclass of NSManagedObject` once an in-app campaign syncs (KI-014) — no workaround on plugin `1.1.0`; contact PushEngage support. KI-015..KI-017 also apply (`../pushengage-debug/known-issues.md`, `version-matrix.md`). The fix arrives with a plugin release that moves to iOS `1.2.0`.
+- **Launch crash on plugin `1.1.0`.** iOS apps that link PassKit / GameKit / FinanceKitUI / ProximityReader crash with `"IAMMessage" is not a subclass of NSManagedObject` once an in-app campaign syncs (KI-014). Fixed by upgrading the plugin to `1.2.0` (follow `install.md` Step 3b).
 
 ## Edit posture
 

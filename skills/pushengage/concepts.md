@@ -110,7 +110,7 @@ A runtime mechanism where the SDK replaces the customer's `UIApplicationDelegate
 Whether the SDK opens a notification's link itself or leaves it to the app's notification open handler. The defaults are opposite per platform:
 
 - **iOS:** Info.plist flag `PushEngageAutoHandleDeeplinkURL`, default `NO` — links go to the handler (`actionID`, and from SDK `1.2.0` `url`) and are NOT auto-opened unless the flag is `YES`, which auto-opens `http`/`https` links only. A common source of "deep link doesn't work" customer reports.
-- **Android (SDK `1.1.0`+):** manifest `<meta-data android:name="com.pushengage.auto_handle_deeplink_url">`, default `true` — the SDK opens the link (any scheme); set `false` to navigate from `setNotificationOpenHandler` instead.
+- **Android (SDK `1.1.0`+):** manifest `<meta-data android:name="com.pushengage.auto_handle_deeplink_url">`, default `true` — the SDK opens the link itself: `http`/`https`, the app's own deep links, and from `1.2.0` only other links a browser could open (`tel:`, `mailto:`, `market:`…); `intent:`, `content:`, `file:`, `javascript:` and `data:` links are never opened and reach the launch screen in the `url` extra. Set `false` to navigate from `setNotificationOpenHandler` instead.
 
 On both, the open handler's `urlOpenedBySdk` says whether the SDK already opened the link (iOS `1.2.0`+, Android `1.1.0`+). Cross-platform apps should set the switch explicitly on each platform.
 

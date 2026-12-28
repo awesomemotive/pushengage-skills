@@ -10,15 +10,15 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **Files to check:** `pubspec.yaml`.
 
-**Pattern:** `pushengage_flutter_sdk: ^0.0.1` (or any value `< 1.0.0`, including `^0.0.2`, `>= 0.0.1`, `any`, or a major-only constraint). Also flag `^1.0.0` — the caret resolves to `1.1.0`, so it is neither a stable fallback nor an explicit choice.
+**Pattern:** `pushengage_flutter_sdk: ^0.0.1` (or any value `< 1.0.0`, including `^0.0.2`, `>= 0.0.1`, `any`, or a major-only constraint). Also flag `^1.0.0` and `^1.1.0` — the caret resolves to `1.2.0`, so it is neither a stable fallback nor an explicit choice, and on iOS it switches the app to Swift Package Manager without anyone having decided to.
 
-**Exempt:** a deliberate **exact** `pushengage_flutter_sdk: 1.0.0` pin kept because the app must support iOS 12–14 (FLUTTER-AUDIT-15). Don't bump it; note that In-App Messaging is unavailable on `1.0.0`.
+**Exempt:** a deliberate **exact** pin: `1.1.0` because an iOS app can't move to Flutter `3.41`+ yet (FLUTTER-AUDIT-18), or `1.0.0` because it must support iOS 12–14 (FLUTTER-AUDIT-15). Don't bump it; note what it misses (`1.0.0` has no In-App Messaging, and both stay on the CocoaPods iOS SDK, which gets no more updates).
 
 **Categorize:** Likely cause (if customer reports runtime "no such method" errors on modern API calls).
 
 **References:** FLUTTER-BP-10, KI-F001.
 
-**Fix:** first confirm the two floors `1.1.0` needs — iOS deployment target 15.0 (FLUTTER-AUDIT-15) and Flutter SDK `>=3.22.2` (FLUTTER-AUDIT-16). If both are met, bump to `^1.1.0` in `pubspec.yaml`, then `flutter pub upgrade pushengage_flutter_sdk`. If iOS 15.0 can't be met, pin exactly `1.0.0` instead (see Exempt). If Flutter is below `3.22.2`, no plugin version resolves (all require Dart `>=3.4.3`) — the only path is a Flutter upgrade (FLUTTER-AUDIT-16). The current published version is `1.1.0` (`1.0.0` lacks In-App Messaging); older pins like `^0.0.1` are missing most of the modern API. Quote `install.md` Step 1.
+**Fix:** first confirm the floors `1.2.0` needs — Flutter SDK `>=3.22.2` (FLUTTER-AUDIT-16) and, for iOS, Flutter `3.41`+ with Swift Package Manager on (FLUTTER-AUDIT-18) and deployment target 15.0 (FLUTTER-AUDIT-15). If they are met, bump to `^1.2.0` in `pubspec.yaml`, then `flutter pub upgrade pushengage_flutter_sdk`, and for iOS follow `install.md` Step 3 (the PushEngage pods must go). If an iOS floor can't be met, use the exact pin under Exempt. If Flutter is below `3.22.2`, no plugin version resolves (all require Dart `>=3.4.3`) — the only path is a Flutter upgrade (FLUTTER-AUDIT-16). The current published version is `1.2.0` (`1.0.0` lacks In-App Messaging); older pins like `^0.0.1` are missing most of the modern API. Quote `install.md` Step 1.
 
 ---
 
@@ -36,33 +36,35 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 ---
 
-## FLUTTER-AUDIT-03 — Stale / wrong NSE / NCE Podfile pod pin
+## FLUTTER-AUDIT-03 — NSE / NCE target not linked to `PushEngageExtension` at the plugin's iOS version
 
-**Files to check:** `ios/Podfile`.
+**Files to check:** `ios/Runner.xcodeproj/project.pbxproj` (read only).
 
-**Pattern:** Inside an NSE or NCE target block, either (a) `pod 'PushEngage', ...` (ANY version — the app pod no longer belongs in an extension block under the 1.0.0 split), OR (b) `pod 'PushEngageExtension'` with a version that doesn't match the plugin's transitive `PushEngage` pod — for plugin `1.1.0` that means anything other than `1.1.0`, including a `1.0.0` pin left over from the previous baseline (`PushEngage 1.1.0` requires `PushEngageExtension 1.1.0` exactly, so `pod install` fails). The only time `1.0.0` is correct is when the plugin itself is deliberately pinned to exactly `1.0.0` (FLUTTER-BP-10 exception).
+**Pattern:** An NSE or NCE target exists, and either (a) no `XCRemoteSwiftPackageReference` for `awesomemotive/pushengage-ios-sdk`, or the extension target's `packageProductDependencies` doesn't list `PushEngageExtension`; OR (b) the package requirement isn't `kind = exactVersion` with `version = 1.3.0`. The plugin pins the iOS SDK exactly, so any other exact version can't resolve, and a range only works until the next plugin release.
 
-**Categorize:** Likely cause (if customer reports rich-push image not loading or NSE-related build issues).
+**Exempt:** plugin pinned to exactly `1.1.0` or `1.0.0` (FLUTTER-BP-10): there the extension blocks in `ios/Podfile` use the `PushEngageExtension` pod at that same version, and the project must have no `pushengage-ios-sdk` package.
+
+**Categorize:** Likely cause (if customer reports `No such module 'PushEngageExtension'`, a package resolution error, or rich-push images not loading); otherwise Worth fixing.
 
 **References:** FLUTTER-BP-06, KI-F011.
 
-**Fix:** change to `pod 'PushEngageExtension', '1.1.0'` in the NSE and NCE target blocks (the extension-safe pod that `PushEngage` depends on). After editing, run `cd ios && pod install` then clean build (Xcode → Product → Clean Build Folder).
+**Fix:** customer-driven, in Xcode: **File → Add Package Dependencies** → `https://github.com/awesomemotive/pushengage-ios-sdk.git` → **Exact Version** `1.3.0` → add `PushEngageExtension` to the extension target. Quote `nse-setup.md` step 9 / `nce-setup.md`. Don't edit `.pbxproj`.
 
 ---
 
-## FLUTTER-AUDIT-04 — App pod `PushEngage` pinned inside an NSE / NCE target block
+## FLUTTER-AUDIT-04 — PushEngage pod left in `ios/Podfile`, or the app product linked to an extension
 
-**Files to check:** `ios/Podfile`.
+**Files to check:** `ios/Podfile` (if present), `ios/Runner.xcodeproj/project.pbxproj` (read only).
 
-**Pattern:** Inside an NSE or NCE target block (e.g., `target 'NotificationServiceExtension' do ... end` / `target 'NotificationContentExtension' do ... end`), a line `pod 'PushEngage', ...` appears. Under iOS SDK 1.0.0 the extension targets must link the extension-safe `PushEngageExtension` pod, NOT the app pod.
+**Pattern:** With plugin `1.2.0`+, either (a) any `pod 'PushEngage'` or `pod 'PushEngageExtension'` line in an NSE / NCE target block, whatever its version; OR (b) an NSE / NCE target links the `PushEngage` package product instead of `PushEngageExtension`.
 
-> This check was inverted in `1.0.0`. The old `APPLICATION_EXTENSION_API_ONLY = 'No'` `post_install` requirement is obsolete — the SDK removed the conditional-compilation mechanism that needed it — so the absence of that override is no longer a finding. The real failure mode now is pinning the wrong pod in the extension block.
+> Earlier plugin versions required the `PushEngageExtension` pod here. From `1.2.0` the plugin's iOS side is a Swift package, so that same line now links a second copy of the SDK.
 
-**Categorize:** Likely cause (if customer reports iOS build error "Application extensions cannot use PushEngage" or similar).
+**Categorize:** Likely cause (if customer reports duplicate-symbol / module errors, or "Application extensions cannot use PushEngage"); otherwise Worth fixing.
 
-**References:** FLUTTER-BP-06, FLUTTER-AUDIT-03.
+**References:** FLUTTER-BP-06, KI-012, FLUTTER-AUDIT-03.
 
-**Fix:** change the extension block's pin to `pod 'PushEngageExtension', '1.1.0'`, then `cd ios && pod install`. See `nse-setup.md` / `nce-setup.md`.
+**Fix:** delete the pod lines (and an extension target block left empty by that), run `cd ios && pod install` if the Podfile still serves other plugins, then link `PushEngageExtension` per `nse-setup.md` / `nce-setup.md`.
 
 ---
 
@@ -139,17 +141,17 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 ---
 
-## FLUTTER-AUDIT-10 — `pod 'PushEngage'` declared in main `Runner` target
+## FLUTTER-AUDIT-10 — PushEngage added to the `Runner` target by hand
 
-**Files to check:** `ios/Podfile`.
+**Files to check:** `ios/Podfile` (if present), `ios/Runner.xcodeproj/project.pbxproj` (read only).
 
-**Pattern:** Inside `target 'Runner' do ... end`, a line `pod 'PushEngage', <version>` that pins a version OTHER than `1.1.0` (the version the Flutter plugin pulls transitively). An explicit `pod 'PushEngage', '1.1.0'` matching the transitive pin is NOT a finding — the SDK's own example Podfile does exactly this and builds fine.
+**Pattern:** With plugin `1.2.0`+, either (a) a `pod 'PushEngage'` line inside `target 'Runner' do ... end`, whatever its version; OR (b) the `Runner` target's `packageProductDependencies` lists `PushEngage` or `PushEngageExtension`. (`FlutterGeneratedPluginSwiftPackage` there is Flutter's own and correct.)
 
-**Categorize:** Cosmetic if pinned to `1.1.0` (redundant only); Worth fixing if it pins a different version (risks a version mismatch with the transitive pin).
+**Categorize:** Likely cause for (a) if the iOS build fails with duplicate-symbol / module errors; otherwise Worth fixing.
 
-**References:** FLUTTER-BP-06.
+**References:** FLUTTER-BP-06, KI-012.
 
-**Fix:** either drop the redundant line from the `Runner` target, or align it to `1.1.0`. NSE and NCE targets DO need an explicit pin, but for the extension-safe pod (`pod 'PushEngageExtension', '1.1.0'`), since they're separate from Flutter's plugin resolution.
+**Fix:** (a) delete the pod line. (b) in Xcode, remove the product from **Runner** → General → Frameworks, Libraries, and Embedded Content; keep the package itself, since the NSE / NCE targets use it.
 
 ---
 
@@ -163,7 +165,7 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **References:** FLUTTER-BP-05.
 
-**Fix:** wrap in `if (kDebugMode) { PushEngage.enableLogging(true); }`. Import `package:flutter/foundation.dart`. Not a build/integration breaker but a privacy concern in release builds (logs may include subscriber IDs and FCM/APNs tokens).
+**Fix:** wrap in `if (kDebugMode) { PushEngage.enableLogging(true); }`. Import `package:flutter/foundation.dart`. Not a build/integration breaker but a privacy concern in release builds (iOS logs may include subscriber IDs and the APNs token). `setLogLevel(PushEngageLogLevel.verbose)` outside a debug gate is the same finding: on Android that level prints request and response bodies.
 
 ---
 
@@ -207,19 +209,19 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 ---
 
-## FLUTTER-AUDIT-15 — `ios/Podfile` platform below 15.0 with plugin `^1.1.0`
+## FLUTTER-AUDIT-15 — iOS deployment target below 15.0
 
-**Files to check:** `ios/Podfile`, `pubspec.yaml`.
+**Files to check:** `ios/Runner.xcodeproj/project.pbxproj` (read only), `ios/Podfile` (if present), `pubspec.yaml`.
 
-**Pattern:** `pushengage_flutter_sdk: ^1.1.0` (or any pin resolving to `>= 1.1.0`) AND `platform :ios, '<15.0'` (e.g. `'12.0'`, `'13.0'`, `'14.0'`, or the line commented out so the Flutter default applies).
+**Pattern:** `pushengage_flutter_sdk` resolves to `>= 1.1.0` AND either `IPHONEOS_DEPLOYMENT_TARGET` is below `15.0` for `Runner` or an extension target, or `ios/Podfile` has a `platform :ios` line below `'15.0'`.
 
-**Categorize:** Likely cause (`pod install` fails: "pushengage_flutter_sdk (1.1.0) … does not support iOS <target>").
+**Categorize:** Likely cause (the iOS build fails because the package requires a minimum platform version of 15.0; on an exact `1.1.0` pin, `pod install` fails instead).
 
 **References:** FLUTTER-BP-12, KI-F013.
 
-**Fix:** set `platform :ios, '15.0'`, align the `Runner` and NSE/NCE deployment targets to 15, then `cd ios && pod install`. If iOS 12–14 is required, pin the plugin to exactly `1.0.0` instead (`pushengage_flutter_sdk: 1.0.0`, not `^1.0.0` — the caret resolves to `1.1.0`), keep the NSE/NCE blocks on `pod 'PushEngageExtension', '1.0.0'`, and note IAM is unavailable.
+**Fix:** set **Minimum Deployments** to 15.0 on `Runner` and the NSE/NCE targets in Xcode, and `platform :ios, '15.0'` in the Podfile if there is one. If iOS 12–14 is required, pin the plugin to exactly `1.0.0` instead (`pushengage_flutter_sdk: 1.0.0`, not `^1.0.0` — the caret resolves to `1.2.0`), use the `PushEngageExtension` pod at `1.0.0` in the NSE/NCE blocks, and note IAM is unavailable.
 
-## FLUTTER-AUDIT-16 — Flutter SDK below 3.22.2 with plugin `^1.1.0`
+## FLUTTER-AUDIT-16 — Flutter SDK below 3.22.2
 
 **Files to check:** `pubspec.yaml` (`environment:` block and the plugin pin), `.fvmrc` / `.fvm/fvm_config.json` / `.tool-versions` if present, and the output of `flutter --version`.
 
@@ -229,7 +231,7 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **References:** FLUTTER-BP-13, KI-F015.
 
-**Fix:** upgrading Flutter is the customer's decision — ask, don't upgrade it yourself. If they upgrade to `>=3.22.2`, re-run `flutter pub get` and `cd ios && pod install`. If they can't, tell them the plugin can't be installed on that Flutter — pinning `1.0.0` or an older version fails on the same Dart constraint.
+**Fix:** upgrading Flutter is the customer's decision — ask, don't upgrade it yourself. If they upgrade to `>=3.22.2`, re-run `flutter pub get` (an iOS app should go straight to `3.41`+, FLUTTER-AUDIT-18). If they can't, tell them the plugin can't be installed on that Flutter — pinning `1.0.0` or an older version fails on the same Dart constraint.
 
 ## FLUTTER-AUDIT-17 — JitPack repository missing (Android)
 
@@ -237,11 +239,23 @@ Run order: read all relevant files once, apply each check, group findings by cat
 
 **Pattern:** no `jitpack.io` entry in any repositories block the app module resolves against.
 
-**Categorize:** Likely cause when the Android build fails with `Could not find com.github.awesomemotive:pushengage-android-sdk:1.0.0`; otherwise Worth fixing.
+**Categorize:** Likely cause when the Android build fails with `Could not find com.github.awesomemotive:pushengage-android-sdk:1.2.0`; otherwise Worth fixing.
 
 **References:** KI-F016, `install.md` Step 2b.
 
 **Fix:** add `maven { url = uri("https://jitpack.io") }` (Kotlin DSL) or `maven { url 'https://jitpack.io' }` (Groovy) to `allprojects { repositories { … } }` — or to `dependencyResolutionManagement { repositories { … } }` when the project declares repositories centrally. The `allprojects` block inside the plugin's own `android/build.gradle` does not cover the app.
+
+## FLUTTER-AUDIT-18 — iOS build without Swift Package Manager
+
+**Files to check:** output of `flutter --version` and `flutter config --list`, `pubspec.yaml` (a Swift Package Manager override under `flutter:`), `.fvmrc` / `.fvm/fvm_config.json` / `.tool-versions` if present.
+
+**Pattern:** the app ships iOS, `pushengage_flutter_sdk` resolves to `>= 1.2.0` (including through `^1.0.0` or `^1.1.0`), AND either Flutter is below `3.41`, or Swift Package Manager is off (`enable-swift-package-manager: false`, or unset on `3.41`–`3.43`, or turned off in `pubspec.yaml`).
+
+**Categorize:** Likely cause (`pod install` stops with "pushengage_flutter_sdk supports iOS through Swift Package Manager only (from 1.2.0)").
+
+**References:** FLUTTER-BP-14, KI-F017.
+
+**Fix:** on Flutter `3.41`+, run `flutter config --enable-swift-package-manager`, then `install.md` Step 3c. Below `3.41`, ask the customer whether to upgrade Flutter; if they can't, pin exactly `pushengage_flutter_sdk: 1.1.0` (FLUTTER-BP-10). Not a finding for an Android-only app.
 
 ---
 

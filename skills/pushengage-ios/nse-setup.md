@@ -22,7 +22,7 @@ Use the **same** package manager the app target uses (`install.md` decision rule
 ### SPM (SDK `1.2.0`+)
 
 1. Xcode → project → NSE target → **General → Frameworks and Libraries**.
-2. Click **+** → choose **`PushEngageExtension`** (NOT `PushEngage`) from the existing `pushengage-ios-sdk` package (Up to Next Major from `1.2.0`).
+2. Click **+** → choose **`PushEngageExtension`** (NOT `PushEngage`) from the existing `pushengage-ios-sdk` package (Up to Next Major from `1.3.0`).
 
 ### CocoaPods (existing CocoaPods apps, frozen at `1.1.0`)
 
