@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Official PushEngage plugin marketplace for Claude Code.",
-    "version": "1.3.0"
+    "version": "1.4.0"
   },
   "plugins": [
     {
@@ -14,7 +14,7 @@
       "displayName": "PushEngage",
       "source": ".",
       "description": "Send push notifications, build segments and read analytics in your PushEngage account through the hosted PushEngage MCP server, and integrate and debug the PushEngage mobile SDK (push notifications and in-app messaging) on iOS, Android, Flutter, and React Native.",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "license": "MIT",
       "author": {
         "name": "PushEngage",
