@@ -40,13 +40,36 @@ Installing the plugin also configures the official [PushEngage MCP server](https
 
 ### Cursor (plugin)
 
-The repository is also a Cursor plugin: it installs the six skills and the [PushEngage MCP server](https://www.pushengage.com/api/ai-agents#mcp-server). To install it from a local copy:
+The PushEngage plugin installs the six skills and the [PushEngage MCP server](https://www.pushengage.com/api/ai-agents#mcp-server):
 
-```bash
-git clone https://github.com/awesomemotive/pushengage-skills ~/.cursor/plugins/local/pushengage
+1. Open **Customize** in the Cursor sidebar.
+2. Search for **PushEngage**.
+3. Select **Install** and choose project or user scope.
+
+The first time the agent uses an account tool, your browser opens the PushEngage sign-in and consent page.
+
+**MCP server only.** To add just the account tools, without the skills, add this to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "pushengage": {
+      "type": "http",
+      "url": "https://mcp.pushengage.com/mcp"
+    }
+  }
+}
 ```
 
-Then reload Cursor (**Developer: Reload Window**) and open **Customize** to check that the PushEngage skills and the `pushengage` MCP server are listed. The first time the agent uses an account tool, your browser opens the PushEngage sign-in and consent page.
+If that file already has a `pushengage` entry that runs `npx @pushengage/mcp`, replace it: that package is deprecated.
+
+**From a local copy.** To try an unreleased branch, clone it into Cursor's local plugins folder, then run **Developer: Reload Window**:
+
+```bash
+git clone -b <branch> https://github.com/awesomemotive/pushengage-skills ~/.cursor/plugins/local/pushengage
+```
+
+Remove that folder once you install the plugin from **Customize**, so Cursor does not load it twice.
 
 ### Other agents via the skills CLI ([skills.sh](https://skills.sh))
 
