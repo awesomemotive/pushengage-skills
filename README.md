@@ -107,16 +107,6 @@ The `pushengage` plugin contains six skills:
 | `pushengage-react-native` | React Native integration and debugging. |
 | `pushengage-debug` | Shared diagnostic skill for broken integrations. |
 
-## Try an unreleased branch
-
-To test a branch in Cursor before it is released, clone it into Cursor's local plugins folder, then run **Developer: Reload Window**:
-
-```bash
-git clone -b <branch> https://github.com/awesomemotive/pushengage-skills ~/.cursor/plugins/local/pushengage
-```
-
-Remove the folder when you are done, so Cursor does not load it alongside the plugin installed from **Customize**.
-
 ## License
 
 [MIT](LICENSE) © 2026 PushEngage
