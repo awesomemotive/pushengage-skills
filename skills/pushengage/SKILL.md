@@ -75,7 +75,7 @@ These skills cover **SDK integration and debugging in the customer's codebase**.
 - If the customer asks for a dashboard-side task and the MCP tools are available, use them.
 - During debugging, the MCP tools can verify account-side state (site config, campaign payloads) that the code alone can't show — prefer that over asking the customer to screenshot the dashboard.
 - If the MCP tools are not available, do NOT fabricate dashboard state. Tell the customer the steps to do it in the dashboard UI, or point them at the MCP server.
-- First MCP use opens the PushEngage sign-in and consent page in the browser — that prompt is expected, not an error.
+- The account tools need a sign-in and consent in the browser. If the server is configured but its tools are missing or ask for authentication, that is expected, not an error: in Claude Code, tell the user to run `/mcp`, pick `pushengage` and choose **Authenticate**; in Claude web or desktop, to select **Connect** on the connector; in other clients, to follow the sign-in prompt for the `pushengage` server.
 
 ## In-App Messaging
 

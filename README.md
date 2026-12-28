@@ -36,6 +36,8 @@ On Claude Code 2.1.275 or later you can do it in one step:
 /plugin install pushengage --marketplace awesomemotive/pushengage-skills
 ```
 
+To use the account tools, run `/mcp`, pick `pushengage` and choose **Authenticate**.
+
 ### Cursor (plugin)
 
 1. Open **Customize** in the Cursor sidebar.
@@ -53,7 +55,7 @@ These connect the account tools without the skills. The server address is `https
 | Cursor | Add `{ "mcpServers": { "pushengage": { "type": "http", "url": "https://mcp.pushengage.com/mcp" } } }` to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project) |
 | VS Code (Copilot) | Add `{ "servers": { "pushengage": { "type": "http", "url": "https://mcp.pushengage.com/mcp" } } }` to `.vscode/mcp.json`, or run **MCP: Add Server** |
 | Gemini CLI | Add `{ "mcpServers": { "pushengage": { "httpUrl": "https://mcp.pushengage.com/mcp" } } }` to `~/.gemini/settings.json` |
-| Windsurf | Add `{ "mcpServers": { "pushengage": { "serverUrl": "https://mcp.pushengage.com/mcp" } } }` to `~/.codeium/windsurf/mcp_config.json` |
+| Windsurf (now Devin Desktop) | Add `{ "mcpServers": { "pushengage": { "url": "https://mcp.pushengage.com/mcp" } } }` to `~/.config/devin/mcp_config.json` (`%AppData%\devin\mcp_config.json` on Windows) |
 | OpenCode | Add `{ "mcp": { "pushengage": { "type": "remote", "url": "https://mcp.pushengage.com/mcp", "enabled": true } } }` to `opencode.json` |
 | Anything else | Any client that connects to a remote MCP server over HTTP with OAuth, such as Codex, Warp or Devin: add the address as a remote (HTTP) server in its settings |
 
@@ -61,7 +63,7 @@ Step-by-step guides, with **Add to Cursor** and **Install in VS Code** buttons, 
 
 ### Other agents (skills only)
 
-With the [skills CLI](https://skills.sh), for Codex, Copilot, Windsurf and other SKILL.md-compatible agents:
+With the [skills CLI](https://skills.sh), for Cursor, Codex, Copilot, Windsurf and other SKILL.md-compatible agents:
 
 ```bash
 npx skills add awesomemotive/pushengage-skills
@@ -71,7 +73,13 @@ Or copy the folders under `skills/` into your agent's skills directory. Each ski
 
 ## Sign in to your account
 
-The first time the agent uses an account tool, your browser opens the PushEngage sign-in and consent page. Until you approve it, the account tools stay idle; your password and API keys never reach the agent. You can see or disconnect connected agents at any time under **Connected Apps** in the PushEngage dashboard.
+The account tools work only after you sign in and approve access in your browser. How you start depends on the client:
+
+- **Claude Code:** run `/mcp`, pick `pushengage` and choose **Authenticate**.
+- **Claude (web and desktop):** select **Connect** on the PushEngage connector.
+- **Other clients:** follow the client's sign-in prompt for the `pushengage` server.
+
+Your password and API keys never reach the agent. You can see or disconnect connected agents at any time under **Connected Apps** in the PushEngage dashboard.
 
 ## Usage
 
