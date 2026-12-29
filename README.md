@@ -13,7 +13,7 @@ Lets an AI agent work with [PushEngage](https://www.pushengage.com/) in two ways
 - **Run your PushEngage account** through the hosted [PushEngage MCP server](https://www.pushengage.com/api/ai-agents#mcp-server): send and schedule push notifications, build segments and audience groups, read analytics, and manage site settings. You sign in through your browser; there is nothing to install.
 - **Integrate and debug the PushEngage mobile SDK**, push notifications **and in-app messaging**, on **iOS, Android, Flutter, and React Native**, with six agent skills.
 
-The Claude Code and Cursor plugins install both. Any other MCP client can connect to the server alone, and any agent that supports the open [Agent Skills (`SKILL.md`) standard](https://agentskills.io/specification) can install the skills alone.
+The Claude Code, Cursor, ChatGPT desktop and Codex plugins install both. Any other MCP client can connect to the server alone, and any agent that supports the open [Agent Skills (`SKILL.md`) standard](https://agentskills.io/specification) can install the skills alone.
 
 ## Requirements
 
@@ -44,6 +44,21 @@ To use the account tools, run `/mcp`, pick `pushengage` and choose **Authenticat
 2. Search for **PushEngage**.
 3. Select **Install** and choose project or user scope.
 
+### ChatGPT desktop app (plugin)
+
+1. Open **Plugins** and choose **Add a marketplace**.
+2. Under **Source**, enter `awesomemotive/pushengage-skills`, then select **Add marketplace**.
+3. Install **PushEngage** and sign in when asked.
+
+### Codex CLI (plugin)
+
+```bash
+codex plugin marketplace add awesomemotive/pushengage-skills
+codex plugin add pushengage@pushengage
+```
+
+To use the account tools, run `codex mcp login pushengage`.
+
 ### Other clients (MCP server only)
 
 These connect the account tools without the skills. The server address is `https://mcp.pushengage.com/mcp`.
@@ -51,13 +66,14 @@ These connect the account tools without the skills. The server address is `https
 | Client | How |
 |---|---|
 | Claude (web and desktop) | **Settings**, **Connectors**, **Add custom connector**. Name it `PushEngage`, enter the address, select **Add**, then **Connect** |
+| ChatGPT (web) | Open [Plugins](https://chatgpt.com/plugins), select **+**, then **Add custom MCP server**. Name it `PushEngage`, enter the address, configure authentication, accept the risk warning and select **Create as a plugin**. Then install it. Your account or workspace may not allow custom servers |
 | Claude Code | `claude mcp add --transport http pushengage https://mcp.pushengage.com/mcp`, then run `/mcp`, pick `pushengage` and choose **Authenticate** |
 | Cursor | Add `{ "mcpServers": { "pushengage": { "type": "http", "url": "https://mcp.pushengage.com/mcp" } } }` to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project) |
 | VS Code (Copilot) | Add `{ "servers": { "pushengage": { "type": "http", "url": "https://mcp.pushengage.com/mcp" } } }` to `.vscode/mcp.json`, or run **MCP: Add Server** |
 | Gemini CLI | Add `{ "mcpServers": { "pushengage": { "httpUrl": "https://mcp.pushengage.com/mcp" } } }` to `~/.gemini/settings.json` |
 | Windsurf (now Devin Desktop) | Add `{ "mcpServers": { "pushengage": { "url": "https://mcp.pushengage.com/mcp" } } }` to `~/.config/devin/mcp_config.json` (`%AppData%\devin\mcp_config.json` on Windows) |
 | OpenCode | Add `{ "mcp": { "pushengage": { "type": "remote", "url": "https://mcp.pushengage.com/mcp", "enabled": true } } }` to `opencode.json` |
-| Anything else | Any client that connects to a remote MCP server over HTTP with OAuth, such as Codex, Warp or Devin: add the address as a remote (HTTP) server in its settings |
+| Anything else | Any client that connects to a remote MCP server over HTTP with OAuth, such as Warp or Devin: add the address as a remote (HTTP) server in its settings |
 
 Step-by-step guides, with **Add to Cursor** and **Install in VS Code** buttons, are in the [PushEngage MCP server guide](https://www.pushengage.com/api/ai-agents#install).
 
@@ -77,6 +93,7 @@ The account tools work only after you sign in and approve access in your browser
 
 - **Claude Code:** run `/mcp`, pick `pushengage` and choose **Authenticate**.
 - **Claude (web and desktop):** select **Connect** on the PushEngage connector.
+- **Codex CLI:** run `codex mcp login pushengage`.
 - **Other clients:** follow the client's sign-in prompt for the `pushengage` server.
 
 Your password and API keys never reach the agent. You can see or disconnect connected agents at any time under **Connected Apps** in the PushEngage dashboard.
